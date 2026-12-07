@@ -166,7 +166,7 @@ class CameraTracker:
             self.seen[tr.tid] = ts
             box = tuple(float(v) for v in d.xyxy)
             people.append(Person(track_id=tr.tid, head=box, helmet_now=not bare,
-                                 no_helmet_ratio=sum(h) / len(h), observations=len(h)))
+                                 no_helmet_ratio=sum(h) / len(h), observations=len(h), conf=float(d.conf)))
             boxes.append(Detection(box, d.label, float(d.conf), track_id=tr.tid))
         forget = max(FORGET_S, self.lost_s)
         for tid in [t for t, s in self.seen.items() if ts - s > forget]:

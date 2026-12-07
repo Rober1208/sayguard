@@ -50,8 +50,26 @@ def find_clip_weights(weights: str, clip_weights: str | None = None) -> Path:
     raise FileNotFoundError(f"CLIP ViT-B/32 text encoder not found; place {CLIP_FILE} at {cands[0]}")
 
 
+def is_available() -> bool:
+    """True if PyTorch and Ultralytics are available to run YOLO-World."""
+    import importlib.util
+
+    def installed(name: str) -> bool:
+        spec = importlib.util.find_spec(name)
+        # A folder that `pip uninstall` left behind (Windows keeps a locked DLL) has no __init__.py: Python finds it as
+        # a namespace package, origin None ("namespace" before 3.7), with nothing in it to import.
+        return spec is not None and getattr(spec, "origin", None) not in (None, "namespace")
+
+    try:      # find_spec raises ValueError for a module that is in sys.modules with __spec__ None
+        return installed("torch") and installed("ultralytics")
+    except (ImportError, ValueError):
+        return False
+
+
 class OpenVocabDetector:
     def __init__(self, weights: str, conf: float = 0.2, imgsz: int = 640, *, clip_weights: str | None = None):
+        if not is_available():
+            raise ImportError("YOLO-World requires PyTorch and Ultralytics, which are not installed on this device")
         if not Path(weights).is_file():   # ultralytics would try to download a missing file
             raise FileNotFoundError(f"YOLO-World weights not found: {weights}")
         self._clip_path = find_clip_weights(weights, clip_weights)

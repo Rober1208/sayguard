@@ -32,7 +32,7 @@ def _label(img: np.ndarray, text: str, x: int, y: int, color: tuple, scale: floa
 
 def draw(frame: np.ndarray, cam_title: str, heads: list[Detection], objects: list[Detection],
          active: dict[str, list[tuple[str, float, str]]], active_types: dict[str, str],
-         links: list[tuple[tuple, tuple, float]], fps: float, blur: bool = True,
+         links: list[tuple[tuple, tuple, float]], fps: float | None, blur: bool = True,
          out_width: int = 640, blur_boxes: list[tuple[tuple, bool]] | None = None) -> np.ndarray:
     """blur_boxes: [(head xyxy, wearing_helmet)] to pixelate.  The pipeline passes the
     raw per-frame detections here, because the tracked `heads` omit boxes the tracker
@@ -71,6 +71,7 @@ def draw(frame: np.ndarray, cam_title: str, heads: list[Detection], objects: lis
     out = cv2.resize(img, (out_width, int(H * out_width / W)), interpolation=cv2.INTER_AREA) if W != out_width else img
     cv2.rectangle(out, (0, 0), (out.shape[1], 24), DARK, -1)
     cv2.putText(out, cam_title.encode("ascii", "replace").decode(), (6, 17), cv2.FONT_HERSHEY_SIMPLEX, 0.5, WHITE, 1, cv2.LINE_AA)
-    t = f"{fps:4.1f} fps"
-    cv2.putText(out, t, (out.shape[1] - 78, 17), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (180, 255, 180), 1, cv2.LINE_AA)
+    if fps is not None:      # None: the chip's numbers are not shown (B16, config.hide_chip_numbers)
+        t = f"{fps:4.1f} fps"
+        cv2.putText(out, t, (out.shape[1] - 78, 17), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (180, 255, 180), 1, cv2.LINE_AA)
     return out

@@ -1,0 +1,18 @@
+# Machine with a UGen300 and no GPU: the server and the detectors on the chip, without PyTorch.
+# Install HailoRT first (ASUS driver package), then its wheel for your Python:
+#   pip install "C:\Program Files\HailoRT\python\hailort-5.3.2-cp312-cp312-win_amd64.whl"
+opencv-python-headless
+numpy
+pillow
+pyyaml
+pydantic>=2
+fastapi
+uvicorn[standard]
+python-multipart
+httpx
+psutil
+opencc-python-reimplemented
+ftfy
+regex
+pycocotools     # hailo/eval_chip.py
+pytest

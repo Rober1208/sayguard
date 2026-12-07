@@ -25,7 +25,7 @@ python -m venv venv
 venv\Scripts\activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 pip install -r requirements.txt
-ollama serve                                   # in its own terminal (Stage II: hailo-ollama on the UGen300)
+ollama serve                                   # PC prototype, in its own terminal
 ollama pull qwen2.5:1.5b
 ```
 
@@ -97,9 +97,13 @@ config (`cameras:` and `examples:` in `configs/warehouse.yaml`).
 
 ## Reproduce the numbers
 
+For `--frames`, put readable `.mp4` clips cleared for measurement in `@work/measurement/hardhat/`.
+Use your own or permission-cleared footage with people in view. The benchmark falls back to random
+noise if it cannot read any MP4. Keep Mixkit demo clips and held-out test scenes out of the measurement folder. [Footage usage](../configs/demo_footage.yaml)
+
 ```powershell
 python scripts/eval_detector.py              # hard-hat detector, test split -> detector_metrics.json
-python scripts/benchmark.py                  # throughput tables -> benchmark.md
+python scripts/benchmark.py --frames "@work/measurement/hardhat"   # PC throughput and reference estimates
 python scripts/eval_rules.py                 # rule parsing, hard-hat mode (typed sentences) -> rule_parsing.json (needs Ollama)
 python scripts/eval_rules.py --site          # rule parsing, warehouse mode (typed sentences) -> rule_parsing_site.json
 python scripts/eval_spoken_rules.py          # the same held-out sentences, spoken (synthetic voices, site noise) -> rule_parsing_spoken.json (needs Ollama, edge-tts)
@@ -138,6 +142,33 @@ Notes on these scripts:
     `report_actions_judging/`. Rerunning `eval_report.py` writes a new `report_actions.json`
     without scores.
 - **Hailo builds and emulator checks** are in `hailo/`; see the next section.
+
+## Run on a UGen300
+
+No GPU or PyTorch needed for the detectors. First-time machine setup (driver, publisher trust, firmware)
+is in [UGEN300.md](UGEN300.md). Then:
+
+```powershell
+python -m venv venv
+venv\Scripts\activate
+pip install "C:\Program Files\HailoRT\python\hailort-5.3.2-cp312-cp312-win_amd64.whl"
+pip install -r requirements-hailo.txt
+hailortcli fw-control identify                  # should show HAILO10H and a firmware version
+```
+
+Put the HEFs in `@work/models`, then run `python -m sayguard serve --config configs/site.yaml --backend hailo`.
+Only one process can hold the chip at a time. If it is busy or unplugged, the dashboard says so under Detector and detection
+resumes by itself when the chip is free. `python hailo/eval_chip.py helmet` (or `site` for the warehouse
+detector) measures accuracy on the validation split and writes to `@work/results`. The `site.yaml` override
+changes only the detector. The product and hard-hat demo profiles also run CLIP, Whisper and Qwen on the chip.
+
+On your own test PC, stop your SayGuard service before the Stage II load test. On the shared machine,
+queue the job as described in [Sharing the chip](UGEN300.md#sharing-the-chip). Use the measurement clips
+above and record a spoken rule as `@work/measurement/rule.wav`. Results stay in `@work/results/load_test`.
+
+```powershell
+python scripts/load_test.py --videos "@work/measurement/hardhat" --speech "@work/measurement/rule.wav"
+```
 
 ## Rebuild the Hailo files
 
@@ -181,7 +212,25 @@ python hailo/eval_pc_baseline.py
 python hailo/clip_probe_int8.py dump
 hailomz parse clip_vit_b_32_image_encoder --hw-arch hailo10h
 python hailo/clip_probe_int8.py emulate --har clip_vit_b_32_image_encoder.har
+
+# CLIP ViT-B/32 image encoder -> Hailo-10H HEF: the Model Zoo at tag v5.4.0 (setup_dfc.sh clones it;
+# an older clone: git -C ~/hailo/hailo_model_zoo fetch --depth 1 origin tag v5.4.0 && git -C
+# ~/hailo/hailo_model_zoo checkout v5.4.0), its model script as is, 64 train crops of
+# yesno_crops_trainval.npz as calibration. optimize writes clip_vit_b_32_optimize.json and compile
+# writes clip_vit_b_32_build.json (DFC version, Model Zoo commit, calibration indices, HEF sha256).
+python hailo/build_clip.py parse
+python hailo/build_clip.py optimize --npz <yesno_crops_trainval.npz>
+python hailo/build_clip.py compile --install          # about 1 h 45 min on a Colab T4 VM
+# emulator cosine to the PyTorch features on the val crops -> clip_hef_int8.json (+ per-crop .npz)
+python hailo/build_clip.py cosine --npz <yesno_crops_trainval.npz> --split val
 ```
+
+The CLIP HEF was built on Colab with `hailo/colab_build_clip.ipynb`, which runs the same steps with
+the DFC and the Model Zoo in a Python 3.10 venv and keeps every output on Google Drive.
+
+`yesno_crops_trainval.npz` holds the train and val crops of the `clip_probe_int8.py dump` output
+without its test split (its `source` field says so). The dump's own `yesno_crops.npz` works as well:
+calibration reads only the train crops and `cosine` refuses `--split test`.
 
 ## Layout
 
@@ -199,7 +248,7 @@ configs/site.yaml    hard-hat mode: ten cameras, zones, models, default rules
 configs/warehouse.yaml  warehouse mode: 11 calibrated cameras of Warehouse_010, floor zones, example rules
 configs/eval/        one config per evaluation scene except Warehouse_010 (zones drawn on each scene's camera-coverage map before any result was seen)
 docs/                FACTS.md (every published number), SITE_MODE.md (warehouse mode end to end),
-                     results/, Hailo port plan, licences, video sources, demo script, pitch outline
+                     results/, Hailo port plan, licences, video sources, pitch outline
 tests/               unit tests (rules, parser, site rules, cross-camera tracking, tracker, events,
                      report, verifier, ASR decode, synced sources, privacy, pipeline metrics, long
                      runs, API guard) and the warehouse rule sentences

@@ -154,8 +154,12 @@ def main() -> None:
     from sayguard.detectors import make_detector
 
     cfg = load_config(a.config)
+    on_chip = cfg["detector"]["backend"] == "hailo"
+    model_key = "hef" if on_chip else "weights"
     if a.weights:
-        cfg["detector"]["weights"] = a.weights
+        cfg["detector"][model_key] = a.weights
+    if on_chip and not a.tag:       # chip runs stay out of docs/results and never overwrite the PC figures
+        a.tag = "hailo"
     site, calib_of = load_site(cfg)
     sc = cfg["site"]
     cams = [c["id"] for c in cfg["cameras"]]
@@ -181,8 +185,8 @@ def main() -> None:
 
     n_frames = min(int(meta["frames"]), a.limit or 10 ** 9)
     cache_path = Path(a.dets_cache) if a.dets_cache else None
-    wfile = Path(resolve(cfg["detector"]["weights"]))
-    made_with = [cfg["detector"]["weights"], *((wfile.stat().st_size, wfile.stat().st_mtime_ns) if wfile.exists() else ())]
+    wfile = Path(resolve(cfg["detector"][model_key]))
+    made_with = [cfg["detector"][model_key], *((wfile.stat().st_size, wfile.stat().st_mtime_ns) if wfile.exists() else ())]
     replay = None
     if cache_path is not None and cache_path.exists():
         replay = pickle.loads(cache_path.read_bytes())
@@ -377,7 +381,7 @@ def main() -> None:
     g, u, cs = (np.asarray(counts[x], float) for x in ("gt", "unique", "camera_sum"))
     out = {
         "scene": meta["scene"], "frames": len(g), "fps": fps, "cameras": len(cams),
-        "detector": cfg["detector"]["weights"],
+        "detector": cfg["detector"][model_key],
         "identity": ident,
         "counting": {"true_mean": round(float(g.mean()), 2), "unique_workers_mean": round(float(u.mean()), 2),
                      "camera_sum_mean": round(float(cs.mean()), 2),

@@ -229,6 +229,20 @@ class RuleEngine:
                     raise
             return r
 
+    def set_sensitivity(self, rule_id: str, level: str, enabled: bool | None = None) -> Rule | None:
+        """B12: switch a rule to low, medium or high (Rule.at_sensitivity rescales min_duration_s), and switch it on or
+        off too when `enabled` is given, in one save.  A save that fails raises and leaves the rule as it was.  None
+        for an unknown rule."""
+        with self._lock:
+            r = self.rules.get(rule_id)
+            if r is None:
+                return None
+            new = r.at_sensitivity(level)
+            if enabled is not None:
+                new.enabled = enabled
+            self._commit({**self.rules, rule_id: new})
+            return new
+
     def list(self) -> list[Rule]:
         with self._lock:
             return sorted(self.rules.values(), key=lambda r: r.created_at)
@@ -350,8 +364,13 @@ class RuleEngine:
         # held for the whole pass: _update/_expire mutate _hits, which remove() edits from the API thread
         with self._lock:
             rules = [r for r in self.rules.values() if self.applies(r, cam, ts)]
+            all_people, all_objects = people, objects
             for rule in rules:
                 active: dict[str, tuple[int | None, tuple | None, str]] = {}
+                # B12: a low-sensitivity rule counts only the detections the detector is fairly sure of
+                mc = rule.min_conf
+                people = [p for p in all_people if p.conf >= mc] if mc > 0 else all_people
+                objects = [o for o in all_objects if o.conf >= mc] if mc > 0 else all_objects
                 if rule.type == "no_helmet":
                     for p in people:
                         if p.observations >= NO_HELMET_MIN_OBS and p.no_helmet_ratio >= NO_HELMET_RATIO:

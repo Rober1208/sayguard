@@ -33,7 +33,9 @@ echo "== DFC wheel"
 uv pip install --no-deps "$H/$WHL"
 
 echo "== Hailo Model Zoo"
-[ -d hailo_model_zoo ] || retry 3 git clone --depth 1 https://github.com/hailo-ai/hailo_model_zoo.git
+# the Model Zoo release that matches DFC 5.4.0 (a plain clone gets the default branch, which may be newer)
+[ -d hailo_model_zoo ] || retry 3 git clone --depth 1 --branch v5.4.0 https://github.com/hailo-ai/hailo_model_zoo.git
+git -C hailo_model_zoo describe --tags --always
 uv pip install --no-deps -e hailo_model_zoo
 # its setup.py requirements (hailomz imports all of them, e.g. nuscenes for 3D models), with
 # headless OpenCV for WSL; its pillow<=9.3.0 pin is left out (the DFC takes any Pillow)

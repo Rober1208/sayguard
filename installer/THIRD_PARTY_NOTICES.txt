@@ -1,0 +1,132 @@
+SayGuard - third-party notices
+==============================
+
+SayGuard is Copyright (C) 2026 SayGuard Team and is released under the GNU Affero General
+Public License v3 (the file LICENSE next to this one; the installer shows it before copying
+anything). The source code is at https://github.com/Rober1208/sayguard.
+
+This file lists what the SayGuard installer puts on the computer, what it starts or calls
+from another vendor's own installer, and what it does not carry at all. A licence file that
+a vendor ships with its package stays where the vendor put it (named below).
+
+The list is written by hand. When the installer is built, build.ps1 stops if a Python
+package in the installer is not named in section 2.
+
+
+1. In the installer
+-------------------
+
+Python 3.12.10 (embeddable package, from python.org)  - PSF-2.0
+    Licence text: python\LICENSE.txt. Unmodified apart from python312._pth (the list of
+    folders it may import from).
+
+ffmpeg.exe - FFmpeg n8.1.3, the BtbN "lgpl" build (a dated release, unmodified)  - LGPL-3.0
+    Run only as a separate program. Licence text: ffmpeg\LICENSE.txt. Where the build and its
+    source come from: ffmpeg\SOURCE.txt (https://github.com/BtbN/FFmpeg-Builds and
+    https://git.ffmpeg.org/ffmpeg.git, commit 8dca1586f4). You may replace ffmpeg.exe with
+    another build of FFmpeg. The LGPL gives rights to the FFmpeg code; it does not settle any
+    patent on the video formats (H.264, H.265) that FFmpeg reads. Whoever uses them is
+    responsible for the patent licences that apply where they are used.
+
+WinSW 2.12.0 (sayguard-service.exe)  - MIT
+    The Windows service wrapper. https://github.com/winsw/winsw
+
+OpenCV (opencv-python-headless 5.1.0.95)  - Apache-2.0
+    The wheel also carries FFmpeg's libraries (cv2\opencv_videoio_ffmpeg510_64.dll), which are
+    LGPL-2.1: the text and the list of what is redistributed are in
+    python\Lib\site-packages\cv2\LICENSE-3RD-PARTY.txt. That DLL is a separate file.
+
+Our own Hailo model files (helmet_yolov8s.hef, helmet_probe.npz)  - AGPL-3.0
+    Only if they were in the folder the installer was built from; they are not in git. The
+    HEF is compiled from YOLOv8s weights that we fine-tuned; Ultralytics holds that weights
+    trained with its code are covered by the AGPL-3.0, and we follow that. helmet_probe.npz
+    is a small linear probe over CLIP image features (CLIP: MIT).
+
+The Inno Setup compiler built the setup program  - Inno Setup License
+    Copyright (C) 1997-2026 Jordan Russell; portions Copyright (C) 2000-2026 Martijn Laan.
+    The licence allows use for any purpose, including commercial, and redistribution of the
+    setup programs it makes. https://jrsoftware.org/files/is/license.txt
+
+
+2. Python packages inside the bundled Python
+--------------------------------------------
+
+Versions are the ones in the installer built on 2026-11-18. The licence is what each package
+states in its own metadata (python\Lib\site-packages\<name>-<version>.dist-info\).
+
+    annotated-doc 0.0.7                    MIT
+    annotated-types 0.8.0                  MIT
+    anyio 4.16.0                           MIT
+    certifi 2026.10.23                     MPL-2.0
+    click 8.5.1                            BSD-3-Clause
+    fastapi 0.163.2                        MIT
+    ftfy 6.3.1                             Apache-2.0
+    h11 0.16.0                             MIT
+    httpcore 1.0.9                         BSD-3-Clause
+    httpx 0.28.1                           BSD-3-Clause
+    idna 3.20                              BSD-3-Clause
+    numpy 2.5.5                            BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0
+    opencc-python-reimplemented 0.1.7      Apache-2.0
+    opencv-python-headless 5.1.0.95        Apache-2.0 (the wheel's FFmpeg DLL: LGPL-2.1, see above)
+    opentelemetry-api 1.45.2               Apache-2.0
+    pillow 13.0.0                          MIT-CMU
+    psutil 7.2.2                           BSD-3-Clause
+    pydantic 2.14.3                        MIT
+    pydantic-core 2.50.4                   MIT
+    python-multipart 0.0.34                Apache-2.0
+    pyyaml 6.0.3                           MIT
+    regex 2026.11.18                       Apache-2.0 AND CNRI-Python
+    starlette 1.10.0                       BSD-3-Clause
+    typing-extensions 4.16.0               PSF-2.0
+    typing-inspection 0.4.5                MIT
+    uvicorn 0.54.0                         BSD-3-Clause
+    wcwidth 0.9.4                          MIT
+
+certifi's MPL-2.0 applies to certifi's own files, which are used unmodified.
+
+
+3. Installed by the vendor's own installer, not carried by SayGuard
+--------------------------------------------------------------------
+
+HailoRT 5.3.2, the UGen300 (Hailo-10H) driver and hailo-ollama  - Hailo licence
+    SayGuard's installer neither contains nor copies them. The owner downloads the ASUS
+    package (ASUS UGen300 support page); the installer's driver page (C7, issue 51) takes
+    that package, checks its SHA-256 and the Hailo signature, then runs it. The package carries Hailo's own licence terms
+    (copyright\hailo_firmware_eula and copyright\LICENSE-3RD-PARTY.md inside HailoRT's
+    install folder); those terms are Hailo's, and the owner accepts them there. The
+    hailort Python wheel inside it carries no licence text of its own, so the EULA above is the
+    text that comes with it. Read it before relying on any other licence for HailoRT.
+
+Hailo GenAI model files (HEF)  - Hailo licence
+    Not carried. The owner gets them from Hailo's official source, under the terms Hailo
+    publishes there, and puts them in SayGuard's data folder.
+
+
+4. Models and code that SayGuard uses but the installer does not carry
+-----------------------------------------------------------------------
+
+Qwen2.5-1.5B-Instruct  - Apache-2.0
+    Copyright (c) Alibaba Cloud. The Hailo GenAI build is fetched under section 3.
+    The Apache-2.0 text is at https://www.apache.org/licenses/LICENSE-2.0; the model's
+    own licence file is at https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct.
+
+Whisper  - MIT (OpenAI). CLIP ViT-B/32  - MIT (OpenAI).
+    The speech and text models; the Hailo builds are fetched under section 3.
+
+SenseVoice-Small  - FunASR Model Open Source License 1.1 (Alibaba Group)
+    Speech recognition when asr.backend is hailo_sensevoice. Model by FunAudioLLM
+    (Tongyi Lab, Alibaba Group): https://huggingface.co/FunAudioLLM/SenseVoiceSmall.
+    ONNX export by k2-fsa sherpa-onnx (Apache-2.0). SayGuard's files keep the model's
+    name (SenseVoiceSmall_encoder.hef, SenseVoiceSmall_host.npz), as the licence asks;
+    the licence is at https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE.
+
+YOLO-World v2-S weights and Ultralytics (code and YOLOv8s weights)  - AGPL-3.0
+    Used when the open-vocabulary detector is built or run; not in the installer.
+
+Only used by the development and demo PCs, never installed by this installer:
+    mediamtx (MIT), the RTSP server of the camera simulator.
+
+ONVIF is only mentioned in a hint text; SayGuard contains no ONVIF code.
+
+More detail, including the data sets used to train and test the models and their
+credits: docs/LICENSES.md in the source repository.

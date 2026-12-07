@@ -1,0 +1,100 @@
+# 12/19 demo, hard-hat mode (B16, #53), on demo laptop 2 with the UGen300 (docs/DEMO_LAPTOPS.md,
+# docs/DEMO_CHECKLIST.md).  Everything runs on this PC with no internet and no PyTorch: the models are the same as
+# configs/product.yaml's (detector, check, language model and speech on the chip).  c1's
+# `tools/demo/provision_laptop2.ps1 -Step Mode -Mode helmet` (C10, #52) points the SayGuard service at this file, so
+# the service starts with it after a cold boot (@work is then %ProgramData%\SayGuard).
+#
+# The cameras are laptop 1's simulated cameras (tools/camsim, scripts/fake_cameras.py): Hikvision paths, laptop 1 at
+# 192.0.2.1, port 8554, no login.  Channels 1-4 are set here; channel 5 is left for the compatibility example (the
+# owner adds it in the wizard on the day).  Laptop 1 must send the same names (camsim --names, DEMO_CHECKLIST).
+#
+# local_copy (B16): the same footage stored on this laptop, for the cable demo ("Use local footage" on the dashboard,
+# docs/INTERFACES.md section 3).  Laptop 1 gives channel N the Nth video of its streams folder in name order
+# (fake_cameras.py --input <folder>), so channel N is camNN.mp4 while that folder holds cam01.mp4 ... cam08.mp4
+# (scripts/make_streams.py).  Copy the same files to @work/videos/streams/ on this laptop (the USB stick, C10).
+# A15's footage pack (#44) is not ready yet: these are the current demo streams.  When it replaces them, keep the
+# camNN.mp4 names: once a camera is added in the dashboard, local.yaml holds the whole camera list, these paths
+# included, and a path changed here no longer counts.
+
+local_file: "@work/state-demo_helmet/local.yaml"
+
+site_name: "SayGuard · hard-hat demo"
+
+# The chip's numbers (frame rates, latencies, the load) are never shown to others (AGENTS.md section 8, item 9).
+# auto would hide them here too (models on the UGen300); hide says it outright for the demo.
+dashboard:
+  chip_numbers: hide
+
+detector:
+  backend: hailo
+  hef: "@work/models/helmet_yolov8s.hef"
+  imgsz: 640
+  conf: 0.25
+
+open_vocab:
+  enabled: false                # YOLO-World needs PyTorch, which laptop 2 does not have
+
+verifier:
+  enabled: true
+  backend: clip_hailo
+  hef: "@work/models/clip_vit_b_32.hef"
+  probe: "@work/models/helmet_probe.npz"
+
+llm:
+  backend: hailo
+  hef: "@work/models/genai/Qwen2.5-1.5B-Instruct.hef"
+  model: "qwen2.5:1.5b"
+  timeout_s: 60
+
+asr:
+  backend: hailo
+  hef: "@work/models/genai/Whisper-Small.hef"
+  language: en                  # the demo speaks English: switch the dashboard to EN before a spoken rule
+  timeout_s: 30
+
+streams:
+  fps: 10
+  tile_width: 640
+
+privacy:
+  blur_faces: true
+
+cameras:
+  - {id: cam01, name: "Gate",       zone: entrance, brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 1, stream: sub, user: "",
+     local_copy: "@work/videos/streams/cam01.mp4"}
+  - {id: cam02, name: "Office",     zone: office,   brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 2, stream: sub, user: "",
+     local_copy: "@work/videos/streams/cam02.mp4"}
+  - {id: cam03, name: "Excavation", zone: zone_a,   brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 3, stream: sub, user: "",
+     local_copy: "@work/videos/streams/cam03.mp4"}
+  - {id: cam04, name: "Scaffold",   zone: zone_a,   brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 4, stream: sub, user: "",
+     local_copy: "@work/videos/streams/cam04.mp4"}
+
+zones:                          # display names; spoken rules may use either form
+  entrance:  {en: "Entrance",  zh: "入口"}
+  zone_a:    {en: "Zone A",    zh: "A區"}
+  zone_b:    {en: "Zone B",    zh: "B區"}
+  warehouse: {en: "Warehouse", zh: "倉庫"}
+  workshop:  {en: "Workshop",  zh: "工作坊"}
+  office:    {en: "Office",    zh: "辦公室"}
+
+rules_file: "@work/state-demo_helmet/rules.json"
+events_db: "@work/state-demo_helmet/events.db"
+snapshots_dir: "@work/state-demo_helmet/snapshots"
+retention_days: 14
+
+# Example sentences under "Say a rule" (the scalability example): every one is all-day, so it works in a daytime show.
+examples:
+  - "Alert me if anyone in Zone A is without a hard hat for more than 5 seconds"
+  - "Warn me if more than 2 people are at the entrance"
+  - "A區有人沒戴安全帽超過5秒就通知我"
+  - "入口超過2個人要提醒"
+
+# Loaded on the first start (when rules_file does not exist yet): the hard-hat rule.
+default_rules:
+  - name: "Hard hat required on site"
+    type: no_helmet
+    cameras: ["*"]
+    zones_exclude: ["office"]
+    min_duration_s: 2.0
+    severity: high
+    message: "Person without a hard hat"

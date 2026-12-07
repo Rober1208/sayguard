@@ -5,10 +5,10 @@ The two are kept strictly apart.  PC rows are measured here (end-to-end
 Ultralytics predict incl. pre/post-processing, FP16, 640x640 frames, the same
 call the pipeline makes).  UGen300 rows are *estimates* from the Hailo Model Zoo
 reference for YOLOv8s (configs/site.yaml: hailo_reference); our detector is that
-architecture with a 2-class head, so Stage II replaces the estimate with a
-measurement of the compiled HEF.  GenAI rows are Hailo's published zoo figures.
+architecture with a 2-class head. GenAI rows use published Model Zoo figures.
+Use a folder of MP4 clips cleared for measurement. Mixkit footage is for display only.
 
-    python scripts/benchmark.py
+    python scripts/benchmark.py --frames "@work/measurement/hardhat"
     python scripts/benchmark.py --no-pc       # only regenerate the UGen300 tables (no GPU)
 """
 from __future__ import annotations

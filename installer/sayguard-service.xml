@@ -1,0 +1,57 @@
+<!--
+  SayGuard Windows service (C2).  WinSW (MIT) runs this file; docs/INTERFACES.md section 1, "Service (C2)",
+  is the spec.  The installed layout is:
+
+    %ProgramFiles%\SayGuard\sayguard-service.exe   WinSW, renamed (installer\fetch_winsw.ps1 downloads it
+                                                   and checks its SHA-256; it is not in git)
+    %ProgramFiles%\SayGuard\sayguard-service.xml   this file; WinSW reads the one next to its exe
+    %ProgramFiles%\SayGuard\python\python.exe      the bundled Python (C5)
+    %ProgramFiles%\SayGuard\configs\product.yaml   the product config (C5)
+    %ProgramData%\SayGuard\                        SAYGUARD_WORK: state, models, logs, chip.lock (C5 creates it
+                                                   locked down; see INTERFACES section 1)
+
+  %BASE% is the folder of this file.  scripts\service.cmd installs, starts, stops and removes the service.
+-->
+<service>
+  <id>sayguard</id>
+  <name>SayGuard</name>
+  <description>SayGuard: multi-camera edge AI safety monitoring on the ASUS UGen300</description>
+
+  <executable>%BASE%\python\python.exe</executable>
+  <!-- The host option "auto" binds 127.0.0.1, and every interface only when lan.enabled is saved and a PIN is set
+       (INTERFACES section 5).  It never exits for a missing PIN, so the service does not restart in a loop. -->
+  <arguments>-m sayguard serve --config "%BASE%\configs\product.yaml" --host auto --port 8000</arguments>
+  <workingdirectory>%BASE%</workingdirectory>
+
+  <env name="PYTHONUNBUFFERED" value="1"/>
+  <env name="SAYGUARD_WORK" value="%ProgramData%\SayGuard"/>
+  <env name="SAYGUARD_CHIP_LOCK" value="%ProgramData%\SayGuard\chip.lock"/>
+  <!-- A requested restart (the LAN switch) then ends serve with exit code 3 and this wrapper starts it again. -->
+  <env name="SAYGUARD_SERVICE" value="1"/>
+  <!-- The LGPL ffmpeg.exe of the installer (C5): sayguard/asr.py runs plain "ffmpeg", so it must be on the service's PATH. -->
+  <env name="PATH" value="%BASE%\ffmpeg;%PATH%"/>
+
+  <!-- LocalSystem (WinSW's default).  Delayed automatic start gives the Hailo USB service time to come up;
+       there is no <depend> on it: with the driver missing, SayGuard must still start and say so. -->
+  <startmode>Automatic</startmode>
+  <delayedAutoStart>true</delayedAutoStart>
+
+  <!-- Any failure, exit code 3 included: restart after 5 s, 5 s, 30 s, then every 60 s (the last entry
+       repeats).  The count starts again after 1 hour without a failure. -->
+  <onfailure action="restart" delay="5 sec"/>
+  <onfailure action="restart" delay="5 sec"/>
+  <onfailure action="restart" delay="30 sec"/>
+  <onfailure action="restart" delay="60 sec"/>
+  <resetfailure>1 hour</resetfailure>
+
+  <!-- A stop lets serve finish a chip run and release the chip; killing it makes the device reset.
+       When idle a stop takes a few seconds. -->
+  <stoptimeout>90 sec</stoptimeout>
+
+  <!-- 8 files of 10 MB at most, so a restart loop cannot fill the disk. -->
+  <logpath>%ProgramData%\SayGuard\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+</service>

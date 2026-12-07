@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SayGuard 筆電 1：串流畫面 / Laptop 1: streams out</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d1117; --panel:#161b22; --line:#2a313c; --text:#e6edf3; --dim:#8b949e; --red:#ff3b30; --good:#3fb950; --warn:#d29922; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 "Segoe UI","Microsoft JhengHei",system-ui,sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:14px 28px; align-items:center; padding:14px 20px; border-bottom:1px solid var(--line); background:var(--panel); }
+  header h1 { margin:0; font-size:20px; }
+  .stat { display:flex; flex-direction:column; }
+  .stat b { font-size:24px; }
+  .stat span { color:var(--dim); font-size:12px; }
+  .rx { padding:6px 14px; border-radius:999px; font-weight:600; }
+  .rx.connected { background:rgba(63,185,80,.18); color:var(--good); }
+  .rx.waiting { background:rgba(139,148,158,.18); color:var(--dim); }
+  .rx.lost { background:rgba(255,59,48,.2); color:var(--red); }
+  .spacer { flex:1; }
+  button { background:#21262d; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 14px; font:inherit; cursor:pointer; }
+  button:hover { background:#30363d; }
+  button.stop { border-color:var(--red); }
+  #grid { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:12px; padding:16px 20px; }
+  @media (max-width: 900px) { #grid { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+  .tile { background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; }
+  .pic { position:relative; aspect-ratio:16/9; background:#000; }
+  .pic img { width:100%; height:100%; object-fit:contain; display:block; }
+  .tile.off .pic img { opacity:.25; }
+  .name { position:absolute; left:8px; top:6px; padding:2px 8px; background:rgba(0,0,0,.6); border-radius:6px; font-weight:600; }
+  .live { position:absolute; right:8px; top:6px; padding:2px 8px; background:rgba(0,0,0,.6); border-radius:6px; font-weight:700; letter-spacing:.5px; }
+  .live::before { content:""; display:inline-block; width:9px; height:9px; margin-right:6px; border-radius:50%; background:#666; }
+  .tile.on .live::before { background:var(--red); animation:blink 1.2s infinite; }
+  .tile.on .live { color:#fff; }
+  .tile.off .live { color:var(--dim); }
+  @keyframes blink { 50% { opacity:.25; } }
+  .nums { display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; padding:8px 10px; font-size:12px; color:var(--dim); }
+  .nums b { display:block; color:var(--text); font-size:15px; }
+  .btns { display:flex; gap:8px; padding:0 10px 10px; }
+  .btns button { flex:1; }
+  #err { color:var(--warn); padding:0 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <div class="stat"><b id="nStreams">–</b><span id="lStreams"></span></div>
+  <div class="stat"><b id="nBw">–</b><span id="lBw"></span></div>
+  <div id="rx" class="rx waiting"></div>
+  <div class="spacer"></div>
+  <button id="btnLang" type="button">EN</button>
+  <button id="btnStop" class="stop" type="button"></button>
+</header>
+<div id="err"></div>
+<main id="grid"></main>
+<script>
+"use strict";
+const TXT = {
+  zh: { title: "筆電 1：正在把畫面串流出去", streams: "路正在送出", bw: "總頻寬（子碼流，Mbit/s）", stopAll: "全部停止",
+        waiting: "筆電 2：等待連線", connected: "筆電 2：已連上", lost: "筆電 2：斷開了", lostFor: "秒", unplug: "拔線", plug: "接回",
+        frames: "送出幀數", kbps: "位元率 kbit/s", codec: "碼流", receivers: "接收端", live: "LIVE", offline: "已斷線", starting: "啟動中",
+        gone: "串流程式沒有回應", confirm: "要停止全部串流並關閉嗎？" },
+  en: { title: "Laptop 1: streaming out", streams: "streams going out", bw: "Total bandwidth (sub-streams, Mbit/s)", stopAll: "Stop all",
+        waiting: "Laptop 2: waiting", connected: "Laptop 2: connected", lost: "Laptop 2: disconnected", lostFor: "s", unplug: "Unplug", plug: "Reconnect",
+        frames: "Frames sent", kbps: "Bit rate kbit/s", codec: "Codec", receivers: "Receivers", live: "LIVE", offline: "OFFLINE", starting: "STARTING",
+        gone: "The streaming program does not answer", confirm: "Stop all streams and close?" },
+};
+let lang = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "zh";
+const $ = (id) => document.getElementById(id);
+const tiles = new Map();
+let busy = false;
+
+function t(k) { return TXT[lang][k]; }
+
+function paintStatic() {
+  document.documentElement.lang = lang === "zh" ? "zh-Hant-TW" : "en";
+  $("title").textContent = t("title");
+  $("lStreams").textContent = t("streams");
+  $("lBw").textContent = t("bw");
+  $("btnStop").textContent = t("stopAll");
+  $("btnLang").textContent = lang === "zh" ? "EN" : "中文";
+}
+
+function tileFor(c) {
+  let tile = tiles.get(c.id);
+  if (tile) return tile;
+  const el = document.createElement("div");
+  el.className = "tile off";
+  const pic = document.createElement("div"); pic.className = "pic";
+  const img = document.createElement("img"); img.alt = "";
+  const name = document.createElement("div"); name.className = "name";
+  const live = document.createElement("div"); live.className = "live";
+  pic.append(img, name, live);
+  const nums = document.createElement("div"); nums.className = "nums";
+  const cells = {};
+  for (const k of ["codec", "frames", "kbps", "receivers"]) {
+    const cell = document.createElement("div");
+    const b = document.createElement("b"); const s = document.createElement("span");
+    cell.append(b, s); nums.append(cell); cells[k] = { b, s };
+  }
+  const btns = document.createElement("div"); btns.className = "btns";
+  const bUn = document.createElement("button"); bUn.type = "button";
+  const bPlug = document.createElement("button"); bPlug.type = "button";
+  bUn.onclick = () => post(`/api/camsim/${c.id}/stop`);
+  bPlug.onclick = () => post(`/api/camsim/${c.id}/start`);
+  btns.append(bUn, bPlug);
+  el.append(pic, nums, btns);
+  $("grid").append(el);
+  tile = { el, img, name, live, cells, bUn, bPlug };
+  tiles.set(c.id, tile);
+  return tile;
+}
+
+function paintTile(c) {
+  const tile = tileFor(c);
+  const on = !!c.live;
+  tile.el.className = "tile " + (on ? "on" : "off");
+  tile.name.textContent = `${c.id.replace("cam", "")} ${c.name || c.id}`;
+  tile.live.textContent = on ? t("live") : (c.state === "starting" || c.state === "restarting" ? t("starting") : t("offline"));
+  tile.cells.codec.b.textContent = c.codec || "–"; tile.cells.codec.s.textContent = t("codec");
+  tile.cells.frames.b.textContent = String(c.frames); tile.cells.frames.s.textContent = t("frames");
+  tile.cells.kbps.b.textContent = on ? String(Math.round(c.bitrate_kbps)) : "–"; tile.cells.kbps.s.textContent = t("kbps");
+  tile.cells.receivers.b.textContent = String(c.receivers); tile.cells.receivers.s.textContent = t("receivers");
+  tile.bUn.textContent = t("unplug"); tile.bPlug.textContent = t("plug");
+  tile.bUn.disabled = !on; tile.bPlug.disabled = on;
+  if (on) tile.img.src = `/thumb/${c.id}.jpg?t=${Date.now()}`; else tile.img.removeAttribute("src");
+}
+
+async function post(path) {
+  try { await fetch(path, { method: "POST", headers: { "X-Camsim": "1" } }); } catch (e) { /* the next poll shows it */ }
+  tick();
+}
+
+async function tick() {
+  if (busy) return;
+  busy = true;
+  try {
+    const r = await fetch("/api/camsim/status", { cache: "no-store" });
+    const s = await r.json();
+    $("err").textContent = s.error ? `${t("gone")} (${s.error})` : "";
+    $("nStreams").textContent = `${s.streams_live} / ${s.streams_total}`;
+    $("nBw").textContent = (s.bitrate_kbps / 1000).toFixed(1);
+    const rx = $("rx");
+    rx.className = "rx " + s.laptop2;
+    rx.textContent = t(s.laptop2) + (s.laptop2 === "lost" && s.laptop2_lost_s != null ? ` (${s.laptop2_lost_s}${t("lostFor")})` : "");
+    s.cams.forEach(paintTile);
+  } catch (e) {
+    $("err").textContent = t("gone");
+  } finally { busy = false; }
+}
+
+$("btnLang").onclick = () => { lang = lang === "zh" ? "en" : "zh"; paintStatic(); tick(); };
+$("btnStop").onclick = async () => {
+  if (!confirm(t("confirm"))) return;
+  try { await fetch("/api/camsim/quit", { method: "POST", headers: { "X-Camsim": "1" } }); } catch (e) { /* closing */ }
+  window.close();
+};
+paintStatic();
+tick();
+setInterval(tick, 1000);
+// closing the window: tell the program at once (a beacon cannot carry a header, so it carries this run's token).  A browser
+// slows a hidden window's timers, so silence alone cannot tell "closed" from "covered"; this can.
+window.addEventListener("pagehide", () => { navigator.sendBeacon("/api/camsim/closing?t=__TOKEN__"); });
+</script>
+</body>
+</html>

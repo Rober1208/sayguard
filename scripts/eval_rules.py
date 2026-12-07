@@ -8,12 +8,15 @@
 A sentence counts as correct only if every labelled field matches.  Needs the
 Ollama-compatible server from configs/site.yaml.
 
-    python scripts/eval_rules.py                 # camera sites: tests/test_parser.py + HELDOUT below
+    python scripts/eval_rules.py [--dev]         # camera sites: tests/test_parser.py + HELDOUT below
     python scripts/eval_rules.py --site [--dev]  # warehouse floor plan: tests/site_rule_sentences.json
 
 --site uses configs/warehouse.yaml (floor zones, site detector objects) and the sentences an outside
-writer and reviewer labelled without seeing the parser; --dev runs only their dev set (the one the
-parser may be fixed on), so the held-out set is measured once.
+writer and reviewer labelled without seeing the parser.  --dev runs only the dev sets (the ones the
+parser may be fixed on), never the held-out ones, and writes only SAYGUARD_WORK/results, so the
+held-out sets are measured once.  Camera mode with --dev also runs tests/test_parser.py's SHIFT_CASES
+(B12), and every sentence is parsed with the configuration's shifts (sayguard.shifts.shifts_of), as the
+server does.
 """
 from __future__ import annotations
 
@@ -27,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 from sayguard.config import load_config, work_dir  # noqa: E402
-from sayguard.llm import LLMClient  # noqa: E402
+from sayguard.llm import LLMClient, make_llm  # noqa: E402
 from sayguard.rules import parser as P  # noqa: E402
 from sayguard.rules.model import Rule  # noqa: E402
 
@@ -132,14 +135,14 @@ def llm_only(text: str, cams: list[dict], zones: dict, llm: LLMClient) -> dict |
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--site", action="store_true", help="warehouse floor-plan sentences (configs/warehouse.yaml)")
-    ap.add_argument("--dev", action="store_true", help="with --site: only the dev set")
+    ap.add_argument("--dev", action="store_true", help="run only the dev set (never read held-out test sentences)")
     args = ap.parse_args()
 
     cfg = load_config(str(ROOT / "configs" / "warehouse.yaml")) if args.site else load_config()
     cams = [{"id": c["id"], "name": c["name"], "zone": c["zone"]} for c in cfg["cameras"]]
     CAMS[:] = cams
     zones = cfg["zones"]
-    llm = LLMClient(cfg["llm"]["base_url"], cfg["llm"]["model"], 120)
+    llm = make_llm(cfg, min_timeout_s=120)
     if not llm.available():
         raise SystemExit("LLM server not reachable: start Ollama (or hailo-ollama) first")
     if args.site:
@@ -156,11 +159,19 @@ def main() -> None:
                   "covers every camera"]
     else:
         import test_parser as T
-        sets = {"dev (used to build the extractor)": [(t, e) for t, e in T.CASES if e is not None],
-                "held-out (never used for tuning)": HELDOUT}
+        sets = {"dev (used to build the extractor)": [(t, e) for t, e in T.CASES if e is not None]}
+        if not args.dev:
+            sets["held-out (never used for tuning)"] = HELDOUT
         check = matches
         fields = ["type", "object", "threshold", "time_window", "min_duration_s when stated",
                   "scope (cameras the rule applies to)"]
+        # B12 (#39): sentences that name a shift (「夜班」), written as dev sentences for the shift parsing.  With --dev
+        # only, so the full run's docs/results file keeps its sets (the lead's to change)
+        shift_cases = [(t, e) for t, e in getattr(T, "SHIFT_CASES", [])]
+        if shift_cases and args.dev:
+            sets["dev: spoken shifts (B12)"] = shift_cases
+    from sayguard.shifts import shifts_of            # B12: parse with the site's shifts, as /api/rules/parse does
+    shifts = shifts_of(cfg)
     out = {"llm": cfg["llm"]["model"], "fields_compared": fields, "sets": {}}
     for name, cases in sets.items():
         score = {"llm_only": 0, "rules": 0, "llm+check": 0}
@@ -168,9 +179,9 @@ def main() -> None:
         rows = []
         for text, exp in cases:
             a = llm_only(text, cams, zones, llm)
-            b = P.parse(text, cams, zones, llm=None).rule
+            b = P.parse(text, cams, zones, llm=None, shifts=shifts).rule
             t0 = time.perf_counter()
-            c = P.parse(text, cams, zones, llm=llm).rule
+            c = P.parse(text, cams, zones, llm=llm, shifts=shifts).rule
             ms.append((time.perf_counter() - t0) * 1000)
             res = {k: check(r.model_dump() if hasattr(r, "model_dump") else r, exp)
                    for k, r in (("llm_only", a), ("rules", b), ("llm+check", c))}
@@ -186,7 +197,7 @@ def main() -> None:
         for k, v in score.items():
             print(f"  {k:10s} {v}/{n} = {v / n:.0%}")
         print(f"  llm+check latency: mean {round(sum(ms) / n)} ms, max {round(max(ms))} ms")
-    name = "rule_parsing_site" + ("_dev" if args.dev else "") if args.site else "rule_parsing"
+    name = ("rule_parsing_site" if args.site else "rule_parsing") + ("_dev" if args.dev else "")
     for d in (work_dir() / "results",) if args.dev else (work_dir() / "results", ROOT / "docs" / "results"):
         d.mkdir(parents=True, exist_ok=True)
         (d / f"{name}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")

@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from sayguard.events import EventStore
+from sayguard.events import CAMERA_OFFLINE, CAMERA_ONLINE, EventStore
 from sayguard.report import action_issues, build_report, compute_stats, unsupported_numbers
 from sayguard.types import Event
 
@@ -89,9 +89,9 @@ def test_template_stats_and_markdown(store, lang):
     assert "Gate A" in md
     assert ("在現場產生" if lang == "zh" else "generated on site") in md
     assert md.rstrip().endswith("*") and "\n_" not in md      # *italic* footer: the dashboard renders it
-    heads = ["摘要", "重點發現", "建議措施"] if lang == "zh" else ["Summary", "Key findings", "Recommended actions"]
-    assert all(f"## {h}" in md for h in heads)
-    actions = md.split(f"## {heads[2]}")[1].split("---")[0]
+    heads = ["摘要", "重點發現", "建議措施", "系統"] if lang == "zh" else ["Summary", "Key findings", "Recommended actions", "System"]
+    assert [md.index(f"## {h}") for h in heads] == sorted(md.index(f"## {h}") for h in heads)   # System comes last
+    actions = md.split(f"## {heads[2]}")[1].split(f"## {heads[3]}")[0]
     assert sum(1 for line in actions.splitlines() if line.startswith("- ")) == 3
     if lang == "en":
         assert "4 alerts were filtered as false alarms by the double-check" in md
@@ -297,3 +297,161 @@ def test_a_plan_with_a_repeated_or_unknown_issue_falls_back_to_the_template(stor
 def test_a_plan_that_is_not_a_list_of_objects_falls_back_to_the_template(store, bad):
     # a backend that ignores the JSON schema used to raise AttributeError/TypeError -> HTTP 500
     assert build_report(store, SeqLLM(bad), CAMS, "en", now=NOW)["generator"] == "template"
+
+
+# ------------------------------------------------------------------ B7 (#34): the System section
+def sys_event(i: int, cam: str, rule_id: str, ts: float, extra: dict) -> Event:
+    online = rule_id == CAMERA_ONLINE
+    name = next((c["name"] for c in CAMS if c["id"] == cam), cam)
+    return Event(id=f"s{i:02d}", ts=ts, cam_id=cam, cam_name=name, zone="", rule_id=rule_id,
+                 rule_name="攝影機連線恢復" if online else "攝影機斷線警報",
+                 rule_type="camera_online" if online else "camera_offline", severity="low" if online else "high",
+                 message="攝影機恢復畫面" if online else "攝影機超過 10 秒沒有畫面", extra=extra)
+
+
+@pytest.mark.parametrize("lang", ["zh", "en"])
+def test_camera_outages_are_listed_under_system_not_as_violations(tmp_path, lang):
+    """Acceptance 2: 3 violations and 2 system events.  The outage is in the System section, and nowhere in
+    the violation numbers, the ranking or the sections before."""
+    s = EventStore(tmp_path / "e.db", tmp_path / "snaps")
+    for i, (cam, rule, ver, h, m) in enumerate(ROWS[:3]):            # Gate A: 2 confirmed, 1 not yet checked
+        s.add(_event(i, cam, rule, ver, at(h, m)))
+    s.add(sys_event(1, "cam03", CAMERA_OFFLINE, at(9, 0), {"reason": "lost"}))
+    s.add(sys_event(2, "cam03", CAMERA_ONLINE, at(9, 2) + 12, {}))
+    r = build_report(s, None, CAMS, lang, 24.0, now=NOW)
+    st = r["stats"]
+    assert (st["total"], st["violations"], st["confirmed"], st["unchecked"]) == (3, 3, 2, 1)
+    assert st["by_camera"] == {"Gate A": 3} and st["by_rule"] == {"Hard hat required on site": 3}
+    assert st["cameras_with_violations"] == 1
+    assert st["system"]["events"] == 2 and st["system"]["camera_offline"] == 1 and st["system"]["still_offline"] == []
+    head, word = ("## 系統", "斷線") if lang == "zh" else ("## System", "offline")
+    before, system = r["markdown"].split(head)
+    assert "Scaffold North" not in before and word not in before
+    system = system.split("---")[0]
+    if lang == "zh":
+        assert "- 攝影機斷線 1 次：Scaffold North 1 次。" in system
+        assert "- `10/18 09:00` Scaffold North 斷線（畫面中斷），`10/18 09:02` 恢復，離線 2 分 12 秒" in system
+    else:
+        assert "- Cameras went offline 1 time: Scaffold North 1." in system
+        assert "- `10/18 09:00` Scaffold North went offline (stream lost), back at `10/18 09:02` after 2 min 12 s" in system
+
+
+def test_an_outage_still_open_and_one_begun_before_the_window(tmp_path):
+    s = EventStore(tmp_path / "e.db", tmp_path / "snaps")
+    s.add(sys_event(1, "cam01", CAMERA_OFFLINE, NOW - 30 * 3600, {"reason": "cannot_open"}))    # before the window
+    s.add(sys_event(2, "cam01", CAMERA_ONLINE, at(8, 0), {}))
+    s.add(sys_event(3, "cam10", CAMERA_OFFLINE, at(17, 0), {"reason": "cannot_open"}))
+    r = build_report(s, None, CAMS, "zh", 24.0, now=NOW)
+    sysst = r["stats"]["system"]
+    assert sysst["still_offline"] == ["Site Office"] and sysst["camera_offline"] == 1 and sysst["events"] == 2
+    md = r["markdown"].split("## 系統")[1]
+    assert "- 報告產生時仍斷線：Site Office（10/18 17:00 起）。" in md
+    assert "離線時間從記錄斷線算到記錄恢復" in md
+    assert "- `10/18 08:00` Gate A 恢復連線，離線 20 小時 0 分（斷線始於報告期間之前）" in md
+    assert "- `10/18 17:00` Site Office 斷線（無法連線），報告產生時仍未恢復" in md
+    assert r["stats"]["total"] == 0 and "沒有需要處理的違規" in r["markdown"]
+
+
+def test_an_outage_of_a_camera_removed_since_is_not_back_and_has_no_duration(tmp_path):
+    """Lead (#34): a camera deleted (B4) while it was down never gets its online event.  The report says it
+    did not come back, gives no duration up to now, and does not call it still offline."""
+    s = EventStore(tmp_path / "e.db", tmp_path / "snaps")
+    s.add(Event(id="s01", ts=at(10, 0), cam_id="cam09", cam_name="Old Yard", zone="", rule_id=CAMERA_OFFLINE,
+                rule_name="攝影機斷線警報", rule_type="camera_offline", severity="high", message="m",
+                extra={"reason": "lost"}))
+    r = build_report(s, None, CAMS, "en", 24.0, now=NOW)
+    sysst = r["stats"]["system"]
+    assert sysst["still_offline"] == [] and sysst["items"][0]["removed"] is True and sysst["items"][0]["offline_s"] is None
+    system = r["markdown"].split("## System")[1]
+    assert "- `10/18 10:00` Old Yard went offline (stream lost) and never came back (the camera was removed since)" in system
+    assert "Still offline" not in system
+
+
+def test_a_camera_down_since_before_the_window_is_still_listed(tmp_path):
+    """Review round 1: a camera offline for 30 h had no event in a 24 h report, which then said there were no
+    system events at all.  Whether it is down now is read from the events table (EventStore.offline_since)."""
+    s = EventStore(tmp_path / "e.db", tmp_path / "snaps")
+    s.add(sys_event(1, "cam03", CAMERA_OFFLINE, NOW - 30 * 3600, {"reason": "lost"}))
+    r = build_report(s, None, CAMS, "en", 24.0, now=NOW)
+    sysst = r["stats"]["system"]
+    assert sysst["events"] == 0 and sysst["still_offline"] == ["Scaffold North"]
+    system = r["markdown"].split("## System")[1]
+    assert "- No system events in the last 24 hours." in system
+    assert "- Still offline when this report was made: Scaffold North (since 10/17 12:00)." in system
+
+
+def test_two_offline_rows_in_a_row_from_the_pr5_draft_are_one_outage(tmp_path):
+    """Review round 2: the PR #5 draft could leave offline, offline, online for one camera (the store refuses a
+    second offline now).  The report listed one outage as back and another as never back."""
+    import sqlite3
+    db = tmp_path / "e.db"
+    s = EventStore(db, tmp_path / "snaps")
+    con = sqlite3.connect(db)
+    for i, (rid, ts) in enumerate([(CAMERA_OFFLINE, at(11, 0)), (CAMERA_OFFLINE, at(11, 5)), (CAMERA_ONLINE, at(11, 19))]):
+        con.execute("INSERT INTO events (id, ts, cam_id, cam_name, zone, rule_id, rule_name, rule_type, severity, message, "
+                    "extra, kind, seq) VALUES (?, ?, 'cam01', 'Gate A', '', ?, 'r', 't', 'high', 'm', '{}', 'system', ?)",
+                    (f"s{i}", ts, rid, i + 1))
+    con.commit()
+    con.close()
+    sysst = build_report(EventStore(db, tmp_path / "snaps"), None, CAMS, "en", 24.0, now=NOW)["stats"]["system"]
+    assert [(it["start"], it["end"]) for it in sysst["items"]] == [(at(11, 0), at(11, 19))]
+    assert sysst["camera_offline"] == 1 and sysst["still_offline"] == []
+
+
+@pytest.mark.parametrize("lang, text", [("zh", "恢復連線（斷線始於報告期間之前，離線多久不明）"),
+                                        ("en", "came back online (it went offline before this report's period; "
+                                               "for how long is not known)")])
+def test_an_online_event_from_the_pr5_draft_without_offline_s_has_no_duration(tmp_path, lang, text):
+    """Review round 9: an online event the PR #5 draft wrote has no extra.offline_s.  When its offline event is
+    before the report's period, the report said "back after 0 s"."""
+    import sqlite3
+    db = tmp_path / "e.db"
+    EventStore(db, tmp_path / "snaps")
+    con = sqlite3.connect(db)
+    for i, (rid, ts) in enumerate([(CAMERA_OFFLINE, NOW - 30 * 3600), (CAMERA_ONLINE, at(9, 0))]):
+        con.execute("INSERT INTO events (id, ts, cam_id, cam_name, zone, rule_id, rule_name, rule_type, severity, message, "
+                    "extra, kind, seq) VALUES (?, ?, 'cam01', 'Gate A', '', ?, 'r', 't', 'high', 'm', '{}', 'system', ?)",
+                    (f"s{i}", ts, rid, i + 1))
+    con.commit()
+    con.close()
+    md = build_report(EventStore(db, tmp_path / "snaps"), None, CAMS, lang, 24.0, now=NOW)["markdown"]
+    section = md.split("## 系統" if lang == "zh" else "## System")[1]
+    assert f"Gate A {text}" in section
+    assert "離線 0 秒" not in section and "after 0 s" not in section
+
+
+def test_two_cameras_with_one_name_are_never_merged(tmp_path):
+    """Review round 3: counts and "since" times were keyed by the name, so two cameras both named Gate A became
+    one."""
+    cams = [{"id": "cam01", "name": "Gate A"}, {"id": "cam02", "name": "Gate A"}, {"id": "cam03", "name": "Yard"}]
+    s = EventStore(tmp_path / "e.db", tmp_path / "snaps")
+    s.add(sys_event(1, "cam01", CAMERA_OFFLINE, at(9, 0), {"reason": "lost"}))
+    s.add(sys_event(2, "cam02", CAMERA_OFFLINE, at(10, 0), {"reason": "lost"}))
+    sysst = build_report(s, None, cams, "en", 24.0, now=NOW)["stats"]["system"]
+    assert sysst["offline_by_camera"] == {"Gate A (cam01)": 1, "Gate A (cam02)": 1}
+    assert sysst["still_offline_since"] == {"Gate A (cam01)": at(9, 0), "Gate A (cam02)": at(10, 0)}
+
+
+def test_outages_pair_in_the_order_they_were_written(tmp_path):
+    """Outages are paired in the order the events were written (seq), not by ts: a wall-clock step back (a
+    time sync) can date an offline event a moment before the online event of the outage before."""
+    s = EventStore(tmp_path / "e.db", tmp_path / "snaps")
+    s.add(sys_event(1, "cam01", CAMERA_OFFLINE, at(9, 0), {"reason": "lost"}))
+    s.add(sys_event(2, "cam01", CAMERA_ONLINE, at(9, 5), {}))
+    s.add(sys_event(3, "cam01", CAMERA_OFFLINE, at(9, 5) - 0.3, {"reason": "lost"}))
+    s.add(sys_event(4, "cam01", CAMERA_ONLINE, at(9, 20), {}))
+    items = build_report(s, None, CAMS, "en", 24.0, now=NOW)["stats"]["system"]["items"]
+    assert [(it["start"], it["end"]) for it in items] == [(at(9, 0), at(9, 5)), (at(9, 5) - 0.3, at(9, 20))]
+    assert items[1]["offline_s"] == pytest.approx(15 * 60 + 0.3, abs=0.1)
+
+
+def test_no_system_events_and_a_long_list(tmp_path):
+    s = EventStore(tmp_path / "e.db", tmp_path / "snaps")
+    assert "## System\n- No system events in the last 24 hours." in build_report(s, None, CAMS, "en", now=NOW)["markdown"]
+    for i in range(12):
+        s.add(sys_event(2 * i, "cam01", CAMERA_OFFLINE, at(6, 0) + 600 * i, {"reason": "lost"}))
+        s.add(sys_event(2 * i + 1, "cam01", CAMERA_ONLINE, at(6, 0) + 600 * i + 60, {}))
+    r = build_report(s, None, CAMS, "en", now=NOW)
+    system = r["markdown"].split("## System")[1]
+    assert len(r["stats"]["system"]["items"]) == 10 and "- 2 earlier outages or other system events are not listed." in system
+    assert "Cameras went offline 12 times: Gate A 12." in system and "`10/18 06:00`" not in system

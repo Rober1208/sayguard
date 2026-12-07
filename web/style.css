@@ -84,7 +84,9 @@ button:disabled { cursor: not-allowed; }
 
 .main {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  /* the alert list keeps at least a row of cards (#160): with 16 cameras a 0-minimum row went to 0 px on a
+     1920 x 1080 laptop, so the page scrolls instead */
+  grid-template-rows: auto auto minmax(190px, 1fr) auto;
   gap: var(--gap);
   padding: 16px 12px 16px 20px;
   min-height: 0;
@@ -119,10 +121,50 @@ button:disabled { cursor: not-allowed; }
 .brand-tag { font-size: 12.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .site { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
-.site-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-3); }
+.site-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-3); white-space: nowrap; }
 .site-name { font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .top-right { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
+
+/* #160 (lead 12/4): a long Site line (the demo's data-source note, about 110 characters) took the whole middle at
+   1536 px (a 1920 laptop screen at 125 %): the brand's column went to 0 px, and the line, cut to "…", was drawn
+   over "SayGuard".  Above the 1280 px layout: the brand's column keeps at least the logo and the name (the tagline
+   does not count; it is cut first), the Site line wraps instead of being cut, and the bar grows past its 60 px
+   only if the line ever needs more.  With room to spare, as at 1920 px, the columns come out as before.
+   "Reconnecting…" comes and goes with the connection: it hangs just below the bar's right end instead of taking
+   room in the bar, so the Site line does not rewrap and the page does not jump each time it shows.
+   1281-1800 px (laptop 2 is 1536) share the room differently: see the block after the next one. */
+@media (min-width: 1281px) {
+  .app { grid-template-rows: minmax(60px, auto) minmax(0, 1fr); }
+  .topbar { grid-template-columns: minmax(min-content, 1fr) auto 1fr; position: relative; }
+  .brand-text { flex: 1 1 auto; }
+  .brand-tag { contain: inline-size; }
+  .site-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; }
+  .topbar .conn { position: absolute; top: calc(100% + 4px); right: 20px; z-index: 20; white-space: nowrap;
+                  background: linear-gradient(rgba(250, 178, 25, 0.12), rgba(250, 178, 25, 0.12)), var(--surface-0); }
+}
+/* 1281-1600 px (laptop 2 is 1536): narrower gaps */
+@media (min-width: 1281px) and (max-width: 1600px) {
+  .topbar { column-gap: 12px; }
+}
+/* 1281-1800 px: the buttons and the clock take what they need (about 830 px in English at 1536, about 905 px above
+   1600, where the buttons are full size), so the tagline under "SayGuard" and the Site line cannot both stay on one
+   line.  The tagline is the product's one-line pitch, so the brand takes the room for all of it, and the Site line
+   wraps instead: at 1536 the demo's Site line (configs/demo.yaml, 68 characters) takes two lines and the bar stays
+   60 px; a Site line of about 150 characters or more makes the bar taller.  The Site column keeps at least 240 px.
+   The tagline wraps, if it must, to two lines at most, so the brand itself always fits the 60 px bar; with no room
+   even for that (English below about 1320 px) its second line ends in "…". */
+@media (min-width: 1281px) and (max-width: 1800px) {
+  .topbar { grid-template-columns: minmax(min-content, max-content) minmax(240px, 1fr) max-content; }
+  .brand-tag { contain: none; white-space: normal; text-wrap: balance;
+               display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  .site { justify-content: center; }
+}
+/* 1281-1510 px: one line of tagline would leave the Site under 300 px (three lines, a taller bar), so the brand gets
+   at most 200 px and the tagline two even lines */
+@media (min-width: 1281px) and (max-width: 1510px) {
+  .topbar { grid-template-columns: minmax(min-content, 200px) minmax(240px, 1fr) max-content; }
+}
 
 .conn {
   display: inline-flex; align-items: center; gap: 8px;
@@ -136,6 +178,7 @@ button:disabled { cursor: not-allowed; }
 .seg-btn {
   border: 0; background: transparent; padding: 4px 12px; border-radius: 6px;
   font-size: 13px; font-weight: 600; color: var(--text-2);
+  white-space: nowrap;           /* the top bar sized the buttons' column at its narrowest, where "中文" can break between its two characters */
 }
 .seg-btn[aria-pressed="true"] { background: var(--surface-3); color: var(--text-1); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .seg-btn:hover { color: var(--text-1); }
@@ -169,6 +212,10 @@ button:disabled { cursor: not-allowed; }
 /* site mode adds "Workers on site" after "Cameras online"; the load meter gives up most of the room */
 .kpis.has-site { grid-template-columns: 0.9fr 1fr 1.1fr 1.9fr 0.7fr 1fr 1.5fr 0.75fr; }
 .kpi-site .kpi-unit { margin-left: 6px; }
+/* B16: on the UGen300 "Frames analysed / s" and the load are left out (chip numbers): cams, the chip's model lights
+   in their place (A17, web/chiplights.js), rules, confirmed, filtered, LLM; site mode adds workers after cams */
+.kpis.no-chip { grid-template-columns: 1fr 2fr 0.8fr 1.1fr 1.35fr 0.85fr; }
+.kpis.no-chip.has-site { grid-template-columns: 0.9fr 1fr 2fr 0.7fr 1fr 1.5fr 0.75fr; }
 
 .kpi-load { min-width: 0; }
 .load-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
@@ -196,6 +243,26 @@ button:disabled { cursor: not-allowed; }
 .dot.is-on { background: var(--good-hi); box-shadow: 0 0 0 4px rgba(12, 163, 12, 0.18); }
 .dot.is-off { background: var(--critical); box-shadow: 0 0 0 4px rgba(208, 59, 59, 0.18); }
 
+/* A17 (#151): the chip's model lights (web/chiplights.js), shown only where the chip numbers are hidden.  Lit: on
+   the chip; blinking: running on it now; unlit (an empty ring): not on it; grey: no status.  No numbers in it. */
+.cl-box { display: none; }
+.kpis.no-chip .cl-box { display: flex; }
+.cl-head { display: flex; justify-content: space-between; gap: 10px; }
+.cl-title { overflow: hidden; text-overflow: ellipsis; }
+.cl-where { color: var(--text-3); flex: none; }
+.cl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0; padding: 6px 0 0; list-style: none; }
+.cl-light { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
+.cl-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; background: transparent; box-shadow: inset 0 0 0 2px var(--line-strong); }
+.cl-light[data-state="on"], .cl-light[data-state="busy"] { color: var(--text-1); }
+.cl-light[data-state="on"] .cl-dot { background: var(--good-hi); box-shadow: 0 0 0 4px rgba(12, 163, 12, 0.18); }
+.cl-light[data-state="busy"] .cl-dot {
+  background: var(--good-hi); box-shadow: 0 0 0 4px rgba(63, 207, 79, 0.35), 0 0 12px rgba(63, 207, 79, 0.7);
+  animation: cl-blink 0.7s ease-in-out infinite;
+}
+.cl-light[data-state="unknown"] .cl-dot { background: var(--text-3); box-shadow: none; opacity: 0.45; }
+.cl-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@keyframes cl-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+
 /* ------------------------------------------------------------------ panels */
 .panel {
   background: var(--surface-1);
@@ -221,6 +288,12 @@ button:disabled { cursor: not-allowed; }
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
+}
+/* 13 or more tiles (the demo has 16) in six columns: three rows instead of four, so the alert list below keeps
+   room (#160).  Only from 1500 px (the demo laptop is 1536 at 125 %): narrower, six columns cut camera names
+   ("Ha…" at 1366) and from 1280 down the page is one column anyway; the narrow layouts keep their own counts */
+@media (min-width: 1500px) {
+  .wall:has(> .tile:nth-child(13)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
 .tile {
@@ -270,6 +343,8 @@ button:disabled { cursor: not-allowed; }
 .badge .ico { width: 13px; height: 13px; }
 .badge-fps { background: transparent; color: var(--text-3); font-weight: 500; padding: 0 2px; }
 .badge-nohat.is-hot { background: var(--critical); color: #fff; }
+/* B16: playing the local copy; on the picture's top-right corner, where the tile's title bar has no text */
+.badge-local { position: absolute; top: 4px; right: 4px; background: var(--warning); color: #111; z-index: 1; }
 
 .tile.flash {
   border-color: var(--critical);
@@ -386,6 +461,27 @@ button:disabled { cursor: not-allowed; }
 .alert.sev-medium { --sev: var(--serious); }
 .alert.sev-low { --sev: var(--warning); }
 
+/* system events (a camera going offline and coming back) are not violations: a dashed card with a blue
+   edge, an icon where the snapshot goes, and a "System event" badge where the double-check verdict goes */
+.alert.is-system { --sev: var(--accent); background: var(--surface-1); border-style: dashed; }
+.alert.is-system .alert-title { font-weight: 500; color: var(--text-2); }
+.alert-thumb.is-system, .view-media.is-system {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface-2); border: 1px dashed var(--line-strong);
+}
+.sys-ico { width: 34px; height: 34px; color: var(--text-3); }
+.alert.is-system.sev-high .sys-ico, .view-media.is-system .sys-ico { color: var(--accent-hi); }
+.view-media.is-system .sys-ico { width: 64px; height: 64px; }
+.sys-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 22px; padding: 0 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+  border: 1px dashed rgba(61, 143, 239, 0.6); background: var(--accent-soft); color: var(--accent-hi);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+.sys-badge .ico { width: 13px; height: 13px; flex: none; }
+.view-list li.is-system { border-style: dashed; color: var(--text-2); }
+
 /* VLM verdict */
 .vlm {
   display: inline-flex; align-items: center; gap: 5px;
@@ -445,6 +541,9 @@ button:disabled { cursor: not-allowed; }
 .btn-ghost:hover:not(:disabled) { color: var(--text-1); background: var(--surface-2); }
 .btn-go { background: var(--good); color: #fff; }
 .btn-go:hover:not(:disabled) { background: #14b814; }
+/* B16: "Use local footage", shown while a camera with a local copy has lost its stream */
+.btn-local { background: var(--warning); color: #111; }
+.btn-local:hover:not(:disabled) { filter: brightness(1.1); }
 
 .icon-btn {
   display: inline-flex; align-items: center; justify-content: center;
@@ -531,6 +630,21 @@ button:disabled { cursor: not-allowed; }
 }
 .chip:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
 .chip:disabled { opacity: 0.5; }
+/* B12 (#39): shift quick picks on the confirmation card */
+.shift-picks { margin-top: 6px; gap: 5px; }
+.chip-sm { padding: 2px 9px; font-size: 12px; border-radius: 7px; }
+.chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text-1); }
+.chip-ghost { background: transparent; border-style: dashed; color: var(--text-2); }
+.shift-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 120px auto 120px; gap: 8px 10px; align-items: center;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px;
+}
+.shift-row .shift-name { font-weight: 600; font-size: 13px; }
+/* narrow screens (review round 14): the name on its own line, the two times under it */
+@media (max-width: 560px) {
+  .shift-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .shift-row .shift-name { grid-column: 1 / -1; }
+}
 
 /* proposed rule */
 .proposal {
@@ -596,6 +710,12 @@ button:disabled { cursor: not-allowed; }
 .rule-sum { font-size: 12.5px; color: var(--text-2); margin-top: 2px; overflow-wrap: anywhere; }
 .rule-src { font-size: 12px; color: var(--text-3); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rule-ctl { display: flex; align-items: center; gap: 2px; align-self: start; }
+/* B12 (#39): sensitivity on the rule card */
+.rule-sens { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.rule-sens-label { font-size: 12px; color: var(--text-3); }
+.seg-sm { padding: 2px; border-radius: 7px; }
+.seg-sm .seg-btn { padding: 1px 10px; font-size: 12px; border-radius: 5px; }
+.seg-btn:disabled { opacity: 0.6; }
 .rules-empty { color: var(--text-3); font-size: 13px; padding: 16px 4px; text-align: center; }
 
 .switch {
@@ -613,10 +733,13 @@ button:disabled { cursor: not-allowed; }
 
 /* ------------------------------------------------------------------ modal */
 .modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 32px; }
+/* B8: below the alarm dock while it shows (app.js placeAlarmDock sets --alarm-dock-bottom), so the alarm bar and
+   its "click to enable" prompt, which stay on top, never cover a dialog's title or its ✕ */
+.modal { padding-top: max(32px, calc(var(--alarm-dock-bottom, 0px) + 12px)); }
 .modal-backdrop { position: absolute; inset: 0; background: rgba(4, 6, 9, 0.72); backdrop-filter: blur(3px); animation: fade 0.15s ease-out; }
 .modal-dialog {
   position: relative; display: flex; flex-direction: column;
-  width: min(1280px, 100%); max-height: calc(100vh - 64px);
+  width: min(1280px, 100%); max-height: min(calc(100vh - 64px), 100%);
   background: var(--surface-1); border: 1px solid var(--line-strong); border-radius: 14px;
   box-shadow: var(--shadow); animation: pop 0.18s ease-out; min-width: 0;
 }
@@ -689,6 +812,46 @@ button:disabled { cursor: not-allowed; }
 .toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 .toast.is-error { border-color: rgba(208, 59, 59, 0.6); }
 
+/* ------------------------------------------------------------------ alarm sound (B3) */
+/* above the modals (50) and the toast (60): "Acknowledge" can be clicked with a dialog open (the
+   event dialog keeps keyboard focus inside it until Esc closes it).
+   `top` is set by app.js to just below the top bar, so the bar never hides the top-bar buttons. */
+.alarm-dock {
+  position: fixed; left: 50%; top: 12px; z-index: 70; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  width: max-content; max-width: calc(100vw - 32px); pointer-events: none;
+}
+.alarm-dock > * { pointer-events: auto; }
+.alarm-bar {
+  display: flex; align-items: center; gap: 12px; max-width: 100%;
+  padding: 10px 10px 10px 16px; border-radius: 12px;
+  background: var(--critical); color: #fff; box-shadow: var(--shadow);
+  animation: flash 1.5s infinite;
+}
+.alarm-bar-icon { font-size: 20px; }
+.alarm-bar-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.alarm-bar-title { font-weight: 700; font-size: 14px; letter-spacing: 0.5px; }
+.alarm-bar-text { font-size: 14px; overflow-wrap: anywhere; }
+.alarm-bar-more { font-size: 12.5px; opacity: 0.85; }
+.alarm-ack {
+  flex: none; padding: 8px 16px; border-radius: 8px; border: 0;
+  background: #fff; color: var(--critical); font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.alarm-ack:hover { background: #ffecec; }
+.alarm-unlock {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 18px; border-radius: 999px; border: 0;
+  background: var(--brand); color: #111; font-size: 14px; font-weight: 700; cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.alarm-unlock:hover { filter: brightness(1.08); }
+.alarm-unlock:disabled { background: var(--surface-3); color: var(--text-2); cursor: default; filter: none; }
+.alarm-warn {
+  padding: 8px 14px; border-radius: 10px;
+  background: rgba(250, 178, 25, 0.16); border: 1px solid rgba(250, 178, 25, 0.5);
+  color: var(--text-1); font-size: 13.5px; font-weight: 600; box-shadow: var(--shadow);
+}
+
 /* lost contact with the server: keep the last values visible but clearly stale */
 body.is-stale .kpi-value,
 body.is-stale .wall,
@@ -712,6 +875,9 @@ body.is-stale .alert-list { opacity: 0.55; transition: opacity 0.3s; }
   }
   .spin { animation: none; border-right-color: currentColor; opacity: 0.7; }
   .conn-dot, .live-dot { animation: none; }
+  /* A17: a chip light's blink is the only thing that says "running now", and it only fades (nothing moves), so it
+     stays on a PC with Windows animation effects turned off */
+  .cl-light[data-state="busy"] .cl-dot { animation-duration: 0.7s !important; animation-iteration-count: infinite !important; }
 }
 
 /* ------------------------------------------------------------------ smaller screens */
@@ -722,6 +888,16 @@ body.is-stale .alert-list { opacity: 0.55; transition: opacity 0.3s; }
   /* cams, workers, fps, load (2) / rules, confirmed, filtered (2), LLM: two full rows */
   .kpis.has-site { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .kpis.has-site .kpi-filtered { grid-column: span 2; }
+  /* without the chip numbers (B16): five boxes, or six in site mode, in one row, and the chip's model lights (A17)
+     between cams and rules, two by two so they fit one box at 1536 px */
+  .kpis.no-chip { grid-template-columns: 1fr 1.3fr 0.8fr 1.1fr 1.35fr 0.85fr; }
+  .kpis.no-chip.has-site { grid-template-columns: 0.9fr 1fr 1.3fr 0.7fr 1fr 1.5fr 0.75fr; }
+  .cl-row { display: grid; grid-template-columns: repeat(2, max-content); gap: 3px 14px; padding-top: 4px; }
+  .kpis.no-chip.has-site .kpi-filtered { grid-column: auto; }
+  /* #53: at 1536 px (a 1920 laptop screen at 125 %) the full-size buttons left the brand too little room, and the
+     Site line ran over "SayGuard"; the phone layout's button size leaves room for both */
+  .top-right { gap: 10px; }
+  .top-right .stage2-btn { padding: 7px 10px; font-size: 12.5px; gap: 5px; }
 }
 
 @media (max-width: 1280px) {
@@ -736,7 +912,7 @@ body.is-stale .alert-list { opacity: 0.55; transition: opacity 0.3s; }
 
 @media (max-width: 900px) {
   .wall { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .kpis, .kpis.has-site { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpis, .kpis.has-site, .kpis.no-chip, .kpis.no-chip.has-site { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kpis.has-site { grid-auto-flow: row dense; }
   .kpis.has-site .kpi-filtered { grid-column: auto; }
   .view { grid-template-columns: minmax(0, 1fr); }
@@ -754,7 +930,497 @@ body.is-stale .alert-list { opacity: 0.55; transition: opacity 0.3s; }
   .brand-tag { display: none; }
   .clock-date { display: none; }
   .top-right { gap: 10px; }
-  .modal { padding: 12px; }
+  .modal { padding: 12px; padding-top: max(12px, calc(var(--alarm-dock-bottom, 0px) + 8px)); }
   .modal-body { padding: 14px; }
   .detail, .prop-fields { grid-template-columns: 88px minmax(0, 1fr); }
+}
+
+/* ------------------------------------------------------------------ Stage II: Commercialization UI */
+.stage2-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--text-1);
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  font-size: 13px;
+  transition: all 0.15s ease;
+  white-space: nowrap;           /* lead #1, 11/19: at 1440-1536 px the labels broke into one character per line */
+}
+.stage2-btn:hover {
+  background: var(--surface-3);
+  border-color: var(--line-strong);
+  color: #fff;
+}
+.stage2-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-hi);
+}
+.stage2-btn.alerting {
+  background: var(--critical-soft);
+  border-color: var(--critical);
+  color: var(--critical-hi);
+  animation: flash 1.5s infinite;
+}
+
+/* Wizard & Dialog styles */
+.wizard-box {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.wizard-steps-indicator {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.wizard-step-pill {
+  flex: 1;
+  text-align: center;
+  padding: 6px;
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--text-3);
+}
+.wizard-step-pill.current {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text-1);
+  font-weight: 600;
+}
+.wizard-step-pill.done {
+  border-color: var(--good);
+  color: var(--good-hi);
+}
+/* B8 (#35): the wizard's buttons, mode cards, the lent "Say a rule" card and the alarm row */
+.wizard-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+.wizard-actions > .field-label { flex: 1 1 auto; margin: 0; }
+.wiz-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* the ⚡ button while a wizard left half-way is not finished (its title says so) */
+.stage2-btn.has-todo::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); }
+.wizard-head { display: flex; align-items: flex-start; gap: 10px; }
+.wizard-head .wizard-steps-indicator { flex: 1 1 auto; min-width: 0; }
+.wiz-lang { flex: none; }
+.wiz-mode { text-align: left; color: var(--text-1); font: inherit; cursor: pointer; padding: 14px; }
+.wiz-mode-title { display: block; font-size: 15px; font-weight: 600; }
+.wiz-mode-desc { display: block; font-size: 12px; color: var(--text-3); margin-top: 6px; }
+.wizard-content:focus { outline: none; }
+.wiz-mode[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.wiz-note { font-size: 13px; color: var(--text-2); }
+.wiz-sum { font-size: 13px; color: var(--text-2); margin-top: 6px; }
+.wiz-say .card.say { background: var(--surface-2); }
+/* B13: the wizard shows only the page language's example rules (app.js marks each chip), and none at all when
+   the configuration has none in that language; the sidebar keeps every example */
+html[lang="en"] .wiz-say .chip[data-ex-lang="zh"],
+html[lang^="zh"] .wiz-say .chip[data-ex-lang="en"],
+html[lang="en"] .wiz-say .examples:not(:has(.chip[data-ex-lang="en"])),
+html[lang^="zh"] .wiz-say .examples:not(:has(.chip[data-ex-lang="zh"])) { display: none; }
+.wiz-alarm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 10px 0 4px; }
+.wiz-switch-text { font-size: 13.5px; color: var(--text-1); margin-right: auto; }
+@media (max-width: 640px) {
+  .wiz-modes { grid-template-columns: minmax(0, 1fr); }
+  .wizard-head { flex-direction: column-reverse; align-items: flex-end; }
+  .wizard-head .wizard-steps-indicator { align-self: stretch; }
+}
+
+.cctv-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.cctv-form-grid .full-span {
+  grid-column: 1 / -1;
+}
+
+.field-label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-2);
+  margin-bottom: 4px;
+}
+.field-input, .field-select {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--text-1);
+  padding: 8px 10px;
+  border-radius: 6px;
+  outline: none;
+}
+.field-input:focus, .field-select:focus {
+  border-color: var(--accent);
+}
+
+.cam-preview-container {
+  background: #000;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+.cam-preview-container img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.cam-preview-empty {
+  color: var(--text-3);
+  font-size: 13px;
+  text-align: center;
+  padding: 20px;
+}
+.cam-preview-status {
+  padding: 6px 12px;
+  font-size: 12px;
+  border-radius: 4px;
+  margin-top: 6px;
+}
+.cam-preview-status.ok {
+  background: rgba(12, 163, 12, 0.2);
+  color: var(--good-hi);
+  border: 1px solid var(--good);
+}
+.cam-preview-status.err {
+  background: var(--critical-soft);
+  color: var(--critical-hi);
+  border: 1px solid var(--critical);
+}
+
+/* B6: camera dialog and camera list */
+.panel-tools { display: flex; gap: 8px; flex: none; align-items: center; }
+.wall-panel .panel-head { align-items: center; }
+.wall-panel .panel-meta { flex: 1 1 auto; text-align: right; }
+.btn-sm { height: 30px; padding: 0 12px; font-size: 12.5px; }
+.modal-dialog.is-form { width: min(720px, 100%); }
+.cam-form .cam-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.cam-form .cam-note, .cam-note { color: var(--text-3); margin: 0; }
+.cam-form .cam-warn { color: var(--warning); }
+.cam-preview-status[hidden] { display: none; }
+.cam-preview-status { display: flex; align-items: center; gap: 8px; }
+.cam-save { border-top: 1px solid var(--line); padding-top: 12px; }
+.cam-form .cam-preview-container { min-height: 120px; }
+.cam-form .cam-preview-container img { max-height: 300px; width: auto; max-width: 100%; }
+.cam-manage { display: flex; flex-direction: column; gap: 12px; }
+.cam-list { display: flex; flex-direction: column; gap: 10px; }
+.cam-row {
+  display: grid; grid-template-columns: 58px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px 10px; align-items: center;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px;
+}
+.cam-row .cam-id { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-2); font-size: 12.5px; }
+.cam-row .cam-where {
+  grid-column: 2 / -1; font-size: 12px; color: var(--text-3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cam-row .cam-row-btns { display: flex; gap: 6px; }
+.cam-row .cam-row-btns .btn { height: 32px; padding: 0 12px; font-size: 13px; }
+.cam-row .cam-row-msg { grid-column: 2 / -1; font-size: 12.5px; color: var(--critical-hi); }
+.cam-row .cam-row-msg:empty { display: none; }
+.cam-row .cam-badge {
+  margin-right: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px;
+  color: var(--warning); border: 1px solid var(--warning);
+}
+.cam-del:hover:not(:disabled) { color: var(--critical-hi); border-color: var(--critical); }
+.cam-del.is-armed { color: #fff; background: var(--critical); border-color: var(--critical); }
+.cam-row-empty { color: var(--text-3); font-size: 13px; padding: 8px 2px; }
+.cam-row-empty.err { color: var(--critical-hi); }
+/* B12 (#39): zone names under the camera list */
+.zone-names { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.zone-names-title { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--text-1); }
+.cam-row.zone-row { grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr) auto; }
+.zone-row .cam-id { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* B9 (#36): an NVR's channels to tick */
+.nvr-scan { display: flex; flex-direction: column; gap: 10px; }
+.nvr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.nvr-ch {
+  display: flex; flex-direction: column; gap: 6px; padding: 8px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px;
+}
+.nvr-ch:has(input[type="checkbox"]:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.nvr-ch.added { opacity: 0.6; }
+.nvr-ch-pick { position: relative; display: block; cursor: pointer; }
+.nvr-ch.added .nvr-ch-pick { cursor: default; }
+.nvr-ch-pick input { position: absolute; top: 6px; left: 6px; width: 20px; height: 20px; margin: 0; z-index: 1; }
+.nvr-ch-pick img, .nvr-ch-nopic {
+  display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #000;
+}
+.nvr-ch-nopic {
+  display: flex; align-items: center; justify-content: center; padding: 8px; text-align: center;
+  font-size: 12px; color: var(--text-3); background: var(--surface-3);
+}
+.nvr-ch-meta { display: flex; flex-direction: column; gap: 4px; }
+.nvr-ch-title { font-size: 12.5px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.nvr-ch-badge { font-size: 12px; color: var(--good-hi); }
+.nvr-ch .field-input { height: 32px; font-size: 13px; }
+.nvr-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; justify-content: space-between; }
+.nvr-foot > div { flex: 1 1 200px; }
+/* B15 (#43): ONVIF cameras found on this network */
+.onvif-find { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.onvif-find .cam-note { flex: 1 1 260px; font-size: 12.5px; }
+.onvif-list { display: flex; flex-direction: column; gap: 6px; }
+.onvif-dev {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm);
+}
+.onvif-dev-ip { font-weight: 600; color: var(--text-1); font-variant-numeric: tabular-nums; }
+.onvif-dev-what { flex: 1 1 180px; min-width: 0; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+.onvif-back { display: flex; }
+@media (max-width: 640px) {
+  .cam-row.zone-row { grid-template-columns: minmax(0, 1fr); }
+  .cam-row { grid-template-columns: 50px minmax(0, 1fr); }
+  /* the id and the name share the first row; everything else takes a row of its own */
+  .cam-row .cam-zone, .cam-row .cam-row-btns, .cam-row .cam-where, .cam-row .cam-row-msg, .cam-row .cam-pass { grid-column: 1 / -1; }
+  .cam-row .cam-pass-none { display: none; }      /* an empty row of its own would only add a gap */
+  .cctv-form-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* PIN Pad */
+.pin-pad-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+}
+.pin-display {
+  font-size: 24px;
+  letter-spacing: 6px;
+  padding: 8px 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 160px;
+  text-align: center;
+}
+.pin-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  gap: 10px;
+}
+.pin-key {
+  height: 52px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+.pin-key:hover {
+  background: var(--surface-3);
+  border-color: var(--accent);
+}
+
+/* Plain Diagnostic Card */
+/* C6: the Integrations panel (web/integrations.js) */
+.notify-panel { min-width: min(560px, 90vw); }
+.notify-row { border: 1px solid var(--line, #2a2f3a); border-radius: 8px; padding: 10px 12px; margin: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.notify-origin { opacity: .7; font-size: 12px; }
+.notify-result.ok { color: var(--good-hi, #3ecf6e); }
+.notify-result.failed { color: var(--critical-hi, #ff6b6b); }
+.notify-counts { font-size: 12px; opacity: .7; }
+.notify-url, .notify-panel input[type=text] { width: 100%; box-sizing: border-box; }
+.notify-zones { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.notify-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+
+/* C4: the overall status light in the page header (web/status.js) */
+.status-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #8a8f98;
+  vertical-align: baseline;
+}
+.status-dot.ok { background: var(--good); }
+.status-dot.warning { background: var(--warning); }
+.status-dot.error { background: var(--critical); }
+
+.diag-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.diag-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.diag-header.ok {
+  background: rgba(12, 163, 12, 0.15);
+  border: 1px solid var(--good);
+  color: var(--good-hi);
+}
+.diag-header.warning {
+  background: rgba(250, 178, 25, 0.15);
+  border: 1px solid var(--warning);
+  color: var(--warning);
+}
+.diag-header.error {
+  background: var(--critical-soft);
+  border: 1px solid var(--critical);
+  color: var(--critical-hi);
+}
+
+.diag-section {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+}
+.diag-sec-title {
+  font-size: 12px;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 6px;
+}
+.diag-item-text {
+  font-size: 13px;
+  color: var(--text-1);
+}
+.diag-action-box {
+  background: rgba(61, 143, 239, 0.08);
+  border-left: 3px solid var(--accent);
+  padding: 10px 14px;
+  border-radius: 0 6px 6px 0;
+}
+.diag-action-title {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--accent-hi);
+  margin-bottom: 4px;
+}
+.diag-action-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.diag-action-list li {
+  margin-bottom: 4px;
+}
+
+/* ------------------------------------------------------------------ B10 (#37): phones, and the LAN without a mic */
+/* the microphone's place when the page was not opened on the SayGuard PC (app.js bindMic; D5) */
+.mic-off { margin: 2px 0 14px; padding: 10px 12px; border: 1px dashed var(--line-strong); border-radius: 10px; }
+
+/* 600 px wide or less.  Last in the file, so it wins over the base rules above it (the PIN pad's and the camera
+   dialogs' come after the 600 px block above).  Nothing here applies wider than 600 px: the desktop layout stays. */
+@media (max-width: 600px) {
+  /* the top bar: the brand, the site, then its buttons, which wrap instead of pushing the page sideways */
+  .topbar { grid-template-columns: minmax(0, 1fr); }
+  .top-right { grid-column: 1 / -1; grid-row: 3; flex-wrap: wrap; justify-content: flex-start; gap: 8px; min-width: 0; }
+  .top-right .stage2-btn { padding: 7px 10px; font-size: 12.5px; gap: 5px; }
+  .topbar { position: relative; }
+  .clock { position: absolute; top: 12px; right: 16px; min-width: 0; }   /* on the brand's row */
+  /* the alert list first, then the figures, then the cameras in one column */
+  .main { grid-template-rows: none; }
+  .alerts-panel { order: -1; }
+  .wall { grid-template-columns: minmax(0, 1fr); }
+  .tile-map { grid-column: auto; grid-row: auto; }     /* warehouse mode's floor plan: one column too */
+  /* the alarm bar and its "click to enable" prompt: in the page above the top bar, staying at the top while
+     the page scrolls, so they push the alert list down instead of covering it (app.js's top is overridden) */
+  .alarm-dock { position: sticky; top: 0 !important; left: auto; transform: none; width: auto; max-width: none; }
+  .alarm-dock:has(> :not([hidden])) { padding: 8px 16px; }
+  /* the dialogs and the wizard take the whole screen, below the alarm bar while it shows */
+  .modal { padding: var(--alarm-dock-bottom, 0px) 0 0; }
+  .modal-dialog, .modal-dialog.is-narrow, .modal-dialog.is-form {
+    width: 100%; height: 100%; max-height: none; border-radius: 0; border-width: 1px 0 0;
+  }
+  .notify-panel { min-width: 0; }
+  /* the PIN pad: keys a thumb can hit */
+  .pin-pad-container { gap: 18px; }
+  .pin-display { font-size: 28px; min-width: 200px; }
+  .pin-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(100%, 300px); gap: 12px; }
+  .pin-key { height: 64px; font-size: 24px; touch-action: manipulation; }
+}
+
+/* Door check panel (sayguard/gate.py), above the camera wall while the door check is on (the captain, 12/6: not
+   among the live cameras, a bigger area of its own): the door camera on the left; on the right who is at the door
+   and the last entries.  Green: let in; amber: registered but missing gear; red: not registered (that one rings). */
+.main:has(> .gate-panel:not([hidden])) { grid-template-rows: auto auto auto minmax(190px, 1fr) auto; }
+.gate-grid {
+  display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: stretch;
+}
+.gate-view { min-width: 0; }
+.gate-view:empty { display: none; }
+.tile-door .tile-name { font-size: 14px; }
+.gate-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.gate-now {
+  flex: 1 1 auto; display: flex; gap: 20px; align-items: center; min-height: 190px; padding: 16px 20px;
+  border-radius: 14px; border: 2px solid var(--line-strong); background: var(--surface-2);
+}
+.gate-now.gate-pass { border-color: var(--good-hi); box-shadow: inset 0 0 0 1px rgba(63, 207, 79, 0.25); }
+.gate-now.gate-gear { border-color: var(--warning); box-shadow: inset 0 0 0 1px rgba(250, 178, 25, 0.25); }
+.gate-now.gate-unknown { border-color: var(--critical-hi); box-shadow: inset 0 0 0 1px rgba(239, 100, 100, 0.25); }
+.gate-now:not(.gate-wait) { animation: gate-in 0.25s ease-out; }
+.gate-wait-icon {
+  flex: none; display: flex; align-items: center; justify-content: center; width: 96px; height: 96px;
+  border-radius: 50%; background: var(--surface-3); color: var(--text-3);
+}
+.gate-wait-icon .ico { width: 48px; height: 48px; }
+.gate-photo {
+  flex: none; width: 132px; height: 160px; object-fit: cover; border-radius: 10px; background: var(--surface-3);
+}
+.gate-body { min-width: 0; }
+.gate-title { font-size: 16px; font-weight: 700; color: var(--good-hi); }
+.gate-wait .gate-title { font-size: 20px; color: var(--text-1); }
+.gate-gear .gate-title { color: var(--warning); }
+.gate-unknown .gate-title { color: var(--critical-hi); }
+.gate-name { margin: 4px 0 6px; font-size: 34px; font-weight: 800; line-height: 1.15; color: var(--text-1);
+             overflow-wrap: anywhere; }
+.gate-sub { font-size: 15px; color: var(--text-2); }
+.gate-sub + .gate-sub { margin-top: 3px; }
+.gate-note { font-size: 17px; color: var(--text-1); }
+.gate-checks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.gate-chk {
+  display: inline-block; padding: 3px 10px; border-radius: 6px; font-size: 14px; font-weight: 700;
+  background: rgba(63, 207, 79, 0.14); color: var(--good-hi);
+}
+.gate-chk::first-letter { text-transform: uppercase; }
+.gate-chk.is-no { background: rgba(250, 178, 25, 0.16); color: var(--warning); }
+.gate-when { margin-top: 8px; font-size: 12.5px; color: var(--text-3); }
+.gate-log-box { flex: none; }
+.gate-log-title { font-size: 12.5px; font-weight: 600; color: var(--text-3); margin-bottom: 4px; }
+.gate-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gate-log-item {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  padding: 4px 10px; border-radius: 6px; background: var(--surface-2); font-size: 13.5px;
+  border-left: 3px solid var(--good-hi);
+}
+.gate-log-item.gate-gear { border-left-color: var(--warning); }
+.gate-log-item.gate-unknown { border-left-color: var(--critical-hi); }
+.gate-log-time { color: var(--text-3); }
+.gate-log-who { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gate-log-res { color: var(--good-hi); font-weight: 600; }
+.gate-gear .gate-log-res { color: var(--warning); }
+.gate-unknown .gate-log-res { color: var(--critical-hi); }
+.gate-log-empty { font-size: 13px; color: var(--text-3); padding: 4px 0; }
+@keyframes gate-in { from { opacity: 0.2; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* narrow pages: the door camera above the card, as the rest of the page goes to one column */
+@media (max-width: 1100px) { .gate-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  .main:has(> .gate-panel:not([hidden])) { grid-template-rows: none; }
+  .gate-name { font-size: 26px; }
+  .gate-photo { width: 96px; height: 116px; }
 }

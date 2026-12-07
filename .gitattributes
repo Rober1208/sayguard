@@ -1,0 +1,8 @@
+# git hooks 是 sh 腳本，一律用 LF，不然在 Windows 上會壞
+.githooks/* text eol=lf
+*.sh text eol=lf
+
+# Windows 批次檔一律用 CRLF：cmd.exe 讀 LF 的 .cmd 會讀壞（goto、標籤和中文行會錯位）
+# 副檔名不分大小寫（Linux 上的 git 會分）
+*.[cC][mM][dD] text eol=crlf
+*.[bB][aA][tT] text eol=crlf

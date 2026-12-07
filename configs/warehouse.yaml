@@ -23,9 +23,9 @@ detector:
   backend: ultralytics            # ultralytics (PC prototype) | hailo (Stage II, UGen300)
   name: "YOLOv8s-site"
   weights: "@work/models/site_yolov8s.pt"      # scripts/train_detector.py --data @work/datasets/site/data.yaml
-  hef: "@work/models/site_yolov8s.hef"         # built by hailo/build_site.py (960x960, 3 contexts)
+  hef: "@work/models/site_yolov8s_r544.hef"    # built by hailo/build_site.py (544x960, 4 contexts). Figures here are the task spec, not measurements: 10 FPS per camera for the 12 cameras the plan calls for (this file lists fewer), and 15 FPS leaves no margin. Chip inference only; decoding, tracking, the verifier and a language model in the same process are not counted
   labels: [person, forklift, pallet_truck, transporter, mobile_robot, humanoid_robot]   # class order, for the hailo backend
-  imgsz: 960
+  imgsz: 960                      # PC prototype (ultralytics) input size; the hailo backend takes its size from the HEF (544x960). The dashboard load estimate also reads this and reports 'not comparable' to the 640 reference
   conf: 0.25
   half: true
 

@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
+from . import codes
 from .config import resolve
 from .pipeline import CamState, Pipeline, source_arg
 from .rules.engine import Fired, SiteObject, SiteSubject
@@ -189,7 +190,8 @@ class SitePipeline(Pipeline):
     def _make_source(self, cam_cfg: dict):
         if self._group is not None:
             return self._group.views[cam_cfg["id"]]
-        return VideoSource(cam_cfg["id"], source_arg(cam_cfg["source"]))
+        return VideoSource(cam_cfg["id"], source_arg(cam_cfg["source"]),
+                           on_status_change=self._on_source_status_change)
 
     def _make_tracker(self) -> CameraTracker:
         return person_tracker(self.fps_target)                        # unused: SiteFusion tracks
@@ -214,8 +216,20 @@ class SitePipeline(Pipeline):
                 out.append(z.id)
         return out
 
+    def native_objects(self) -> set[str]:
+        """What the site detector finds itself (self.known), minus the classes an Ultralytics detector was told to
+        leave out: its `labels` are every class of the model, `class_ids` the ones it keeps."""
+        ids = getattr(self.detector, "class_ids", None)
+        labels = getattr(self.detector, "labels", None)
+        if ids is None or not isinstance(labels, dict):
+            return set(self.known)
+        return {canon_label(labels[i]) for i in ids if i in labels} - {PERSON}
+
     def _ov_wanted(self) -> set[str]:
-        return {o for o in self.engine.objects_for_site() if o not in self.known}
+        """What goes to YOLO-World: the objects the rules need that the detector does not find itself. Asked of
+        native_objects, so a class the Ultralytics detector filters out is searched for by YOLO-World."""
+        native = self.native_objects()
+        return {o for o in self.engine.objects_for_site() if o not in native}
 
     # ------------------------------------------------------------------ loop
     def _run_open_vocab(self, due: list[tuple[CamState, FramePacket]]) -> None:
@@ -234,7 +248,7 @@ class SitePipeline(Pipeline):
             log.warning("open-vocabulary inference failed", exc_info=True)
             for st, _ in due:
                 st.ov_last = []
-            self._ov_failed(f"{type(e).__name__}: {e}"[:300], permanent=False, retry_s=60.0)
+            self._ov_failed(codes.scrub_paths(f"{type(e).__name__}: {e}")[:300], permanent=False, retry_s=60.0)  # scrub, then cut
             return
         self.stats["ov_ms"] = 0.8 * self.stats["ov_ms"] + 0.2 * (time.perf_counter() - t1) * 1000
         for (st, p), r in zip(due, res):
@@ -285,7 +299,7 @@ class SitePipeline(Pipeline):
             try:
                 people = [(b.xyxy, gid_of.get((cam_id, b.track_id)), b.conf) for b in tracked]
                 tile = draw_site_tile(pkt.frame, st.title, people, [(o.xyxy, o.label) for o in objs], res.active,
-                                      rule_types, st.fps, blur=self.blur, out_width=self.tile_w,
+                                      rule_types, st.fps if self.tile_fps else None, blur=self.blur, out_width=self.tile_w,
                                       blur_boxes=st.blur_now)
                 ok, buf = cv2.imencode(".jpg", tile, [cv2.IMWRITE_JPEG_QUALITY, 72])
                 if ok:
@@ -368,10 +382,15 @@ class SitePipeline(Pipeline):
         wanted = self._ov_wanted()
         with self._ov_lock:
             ov, err, retry_at, busy = self._ov, self._ov_error, self._ov_retry_at, self._ov_busy()
+            err_code = self._ov_code          # taken with err, so the two belong together
+        if not self._ov_enabled:
+            err, retry_at = "disabled in config", float("inf")
         ready = bool(wanted) and ov is not None and not busy and ov.ready_for(wanted)
-        if not wanted or busy:
+        if not wanted or (busy and self._ov_enabled):
             err = None
-        return {"loaded": ready, "busy": busy, "error": err,
+        code = self._ov_status_code(ready, busy, err, err_code)     # pipeline.py: the same codes as the plain pipeline
+        return {"loaded": ready, "busy": busy, "ok": code in codes.USABLE, "code": code,
+                "error": codes.scrub_paths(err) if err else None,
                 "retry_in_s": round(max(0.0, retry_at - now)) if err and retry_at != float("inf") else None,
                 "classes": sorted(wanted), "ms": round(self.stats["ov_ms"], 1)}
 

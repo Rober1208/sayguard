@@ -39,6 +39,7 @@ class Person:
     helmet_now: bool               # label of the current frame's detection
     no_helmet_ratio: float         # share of recent observations without a helmet
     observations: int
+    conf: float = 1.0              # this frame's detection confidence (B12: low-sensitivity rules skip faint ones)
 
     @property
     def head_h(self) -> float:

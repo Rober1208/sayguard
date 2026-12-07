@@ -1,6 +1,6 @@
-"""Spoken rules end to end: the held-out rule sentences are spoken, transcribed by the shipped speech
-step (sayguard.asr.SpeechToText: Whisper-Small with the site's words as decoder prompt), parsed by the
-shipped parser (Qwen2.5-1.5B + checker) and scored with the same field checks as scripts/eval_rules.py.
+"""Spoken rules end to end: the rule sentences are spoken, transcribed by the shipped speech step (sayguard.asr:
+make_asr with the config's asr.backend, the site's words passed with each request), parsed by the shipped parser
+(Qwen2.5-1.5B + checker) and scored with the same field checks as scripts/eval_rules.py.
 
 The speech is SYNTHETIC: Microsoft neural voices through edge-tts (two Taiwan Mandarin voices, two US
 English voices), each sentence in both voices of its language, once clean and once mixed with
@@ -8,9 +8,17 @@ synthetic site noise (pink noise, engine hum, random impacts) at 10 dB SNR.  It 
 speech step adds to the typed results; it is not a test with real officers on a real site.
 
 The typed sentences are parsed again in the same run, so typed and spoken are compared like for like.
-Nothing here is tuned: the sentence sets are the held-out ones and every setting is the shipped one.
+Nothing here is tuned: without --dev the sentence sets are the held-out ones and every setting is the shipped one.
 
-    python scripts/eval_spoken_rules.py           # needs Ollama (qwen2.5:1.5b), ffmpeg, edge-tts, a GPU helps
+    python scripts/eval_spoken_rules.py           # held-out sets; needs Ollama (qwen2.5:1.5b), ffmpeg, edge-tts
+    python scripts/eval_spoken_rules.py --dev     # development sets only, results only under SAYGUARD_WORK
+    python scripts/eval_spoken_rules.py --dev --asr-backend hailo --asr-hef PATH   # speech on the UGen300
+    python scripts/eval_spoken_rules.py --dev --asr-backend hailo --llm-backend hailo --llm-hef PATH   # both on it
+
+--dev runs only the development sentences (tests/test_parser.py CASES and the "dev" set of
+tests/site_rule_sentences.json) and never reads a held-out sentence: those are run once, on the day the captain
+sets, never while a backend is being developed. --dev writes its results only to SAYGUARD_WORK/results
+(rule_parsing_spoken_dev.json), as --work-only does for the held-out run; docs/results is for the published numbers.
 """
 from __future__ import annotations
 
@@ -29,15 +37,18 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 import eval_rules as E  # noqa: E402
-from sayguard.asr import SAMPLE_RATE, SpeechToText, decode_audio  # noqa: E402
+from sayguard.asr import DEFAULT_CPU_MODEL, DEFAULT_HEF, SAMPLE_RATE, decode_audio, make_asr  # noqa: E402
 from sayguard.config import load_config, resolve, work_dir  # noqa: E402
-from sayguard.llm import LLMClient  # noqa: E402
+from sayguard.llm import make_llm  # noqa: E402
 from sayguard.rules import parser as P  # noqa: E402
 from sayguard.server import site_vocabulary  # noqa: E402
 
 # zh-TW-YunJheNeural (male) returned no audio from the service in Oct 2026, so both Taiwan voices are female
 VOICES = {"zh": ["zh-TW-HsiaoChenNeural", "zh-TW-HsiaoYuNeural"], "en": ["en-US-AriaNeural", "en-US-GuyNeural"]}
 SNR_DB = 10.0
+SENTENCES = ROOT / "tests" / "site_rule_sentences.json"
+DOCS_RESULTS = ROOT / "docs" / "results"
+SITE_KEYS = ("type", "zones", "object", "threshold", "time_window", "min_duration_s")
 
 
 def site_noise(n: int, seed: int) -> np.ndarray:
@@ -105,28 +116,82 @@ def cer(ref: str, hyp: str) -> float:
     return d[len(h)] / max(1, len(r))
 
 
-def main() -> None:
+def sentence_sets(dev: bool, site_cfg: dict, wh_cfg: dict) -> list[tuple]:
+    """[(name, cfg, [(text, expected)], check)]. With dev=True only the development sentences, and no held-out
+    sentence is read: neither E.HELDOUT nor the "heldout"/"heldout2" sets of the sentence file are touched."""
+    data = json.loads(SENTENCES.read_text(encoding="utf-8"))
+
+    def site_cases(name: str) -> list[tuple]:
+        return [(c["text"], {k: c[k] for k in SITE_KEYS}) for c in data[name]]
+
+    if dev:
+        import test_parser as T          # tests/ is on the path (eval_rules puts it there)
+        return [("hard-hat dev", site_cfg, [(t, e) for t, e in T.CASES if e is not None], E.matches),
+                ("warehouse dev", wh_cfg, site_cases("dev"), E.site_matches)]
+    return [("hard-hat held-out", site_cfg, E.HELDOUT, E.matches),
+            ("warehouse held-out v1", wh_cfg, site_cases("heldout"), E.site_matches),
+            ("warehouse held-out v2", wh_cfg, site_cases("heldout2"), E.site_matches)]
+
+
+def result_dirs(dev: bool, work_only: bool, on_chip: bool = False) -> list[Path]:
+    """Where the results go: SAYGUARD_WORK/results always; docs/results only for a full held-out run that was not
+    asked to stay in the work folder and ran nothing on the UGen300: the rows hold per-recording times (asr_ms), and
+    numbers measured on the chip stay out of the repo (AGENTS.md, section 8.9)."""
+    if dev or work_only or on_chip:
+        return [work_dir() / "results"]
+    return [work_dir() / "results", DOCS_RESULTS]
+
+
+def with_overrides(cfg: dict, a: argparse.Namespace) -> dict:
+    """cfg with the --asr-* and --llm-* options applied to its asr and llm sections (this run only)."""
+    for section, pairs in (("asr", (("backend", a.asr_backend), ("hef", a.asr_hef), ("cpu_model", a.asr_cpu_model))),
+                           ("llm", (("backend", a.llm_backend), ("hef", a.llm_hef)))):
+        over = {k: v for k, v in pairs if v}
+        if over:
+            cfg = {**cfg, section: {**(cfg.get(section) or {}), **over}}
+    return cfg
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--limit", type=int, default=None, help="sentences per set (smoke test)")
-    a = ap.parse_args()
+    ap.add_argument("--dev", action="store_true",
+                    help="development sentences only (never the held-out ones); results only in SAYGUARD_WORK")
+    ap.add_argument("--work-only", action="store_true",
+                    help="write the results only to SAYGUARD_WORK/results, not to docs/results")
+    ap.add_argument("--asr-backend", choices=("transformers", "hailo", "cpu"), help="override asr.backend")
+    ap.add_argument("--asr-hef", help="override asr.hef (hailo backend)")
+    ap.add_argument("--asr-cpu-model", help="override asr.cpu_model (cpu backend)")
+    ap.add_argument("--llm-backend", choices=("ollama", "hailo"), help="override llm.backend")
+    ap.add_argument("--llm-hef", help="override llm.hef (hailo backend)")
+    return ap.parse_args(argv)
 
-    site_cfg, wh_cfg = load_config(), load_config(str(ROOT / "configs" / "warehouse.yaml"))
-    data = json.loads((ROOT / "tests" / "site_rule_sentences.json").read_text(encoding="utf-8"))
-    keys = ("type", "zones", "object", "threshold", "time_window", "min_duration_s")
-    sets = [("hard-hat held-out", site_cfg, E.HELDOUT, E.matches),
-            ("warehouse held-out v1", wh_cfg, [(c["text"], {k: c[k] for k in keys}) for c in data["heldout"]], E.site_matches),
-            ("warehouse held-out v2", wh_cfg, [(c["text"], {k: c[k] for k in keys}) for c in data["heldout2"]], E.site_matches)]
-    llm = LLMClient(site_cfg["llm"]["base_url"], site_cfg["llm"]["model"], 120)
+
+def main(argv: list[str] | None = None) -> None:
+    a = parse_args(argv)
+    site_cfg = with_overrides(load_config(), a)
+    wh_cfg = with_overrides(load_config(str(ROOT / "configs" / "warehouse.yaml")), a)
+    sets = sentence_sets(a.dev, site_cfg, wh_cfg)
+    llm = make_llm(site_cfg, min_timeout_s=120)
     if not llm.available():
-        raise SystemExit("LLM server not reachable: start Ollama first")
-    out = {"about": __doc__.split("\n\n")[1].replace("\n", " "), "llm": site_cfg["llm"]["model"],
-           "asr": str(site_cfg["asr"]["model"]), "voices": VOICES, "noise_snr_db": SNR_DB, "sets": {}}
+        raise SystemExit("LLM not available: start Ollama first (llm.backend ollama), "
+                         "or check HailoRT and llm.hef (llm.backend hailo)")
+    speech = site_cfg.get("asr") or {}
+    backend = str(speech.get("backend") or "transformers").lower()
+    model = {"transformers": speech.get("model"), "hailo": speech.get("hef") or DEFAULT_HEF,
+             "cpu": speech.get("cpu_model") or DEFAULT_CPU_MODEL}.get(backend)
+    out = {"about": __doc__.split("\n\n")[1].replace("\n", " "), "llm": (site_cfg.get("llm") or {}).get("model") or "qwen2.5:1.5b",
+           "llm_backend": str((site_cfg.get("llm") or {}).get("backend") or "ollama").lower(),
+           "llm_hef": Path(str(resolve(site_cfg["llm"]["hef"]))).name if (site_cfg.get("llm") or {}).get("hef") else None,
+           "asr": {"backend": backend, "model": Path(str(resolve(model))).name if model else None},
+           "sentences": "dev" if a.dev else "held-out", "voices": VOICES, "noise_snr_db": SNR_DB, "sets": {}}
     for name, cfg, cases, check in sets:
         cases = cases[:a.limit]
         cams = [{"id": c["id"], "name": c["name"], "zone": c["zone"]} for c in cfg["cameras"]]
         E.CAMS[:] = cams
         zones = cfg["zones"]
-        stt = SpeechToText(str(resolve(cfg["asr"]["model"])), "zh", vocabulary=site_vocabulary(cfg))
+        stt = make_asr(cfg)
+        words = site_vocabulary(cfg)
         score = {"typed": 0}
         n_audio, cers, rows = {}, {}, []
         for k, (text, exp) in enumerate(cases):
@@ -140,7 +205,7 @@ def main() -> None:
                 for cond, audio in (("clean", clean), ("noisy", with_noise(clean, seed=1000 * k + v))):
                     key = f"{cond}"
                     t0 = time.perf_counter()
-                    heard = stt.transcribe(wav_bytes(audio), "speech.wav", lang)["text"]
+                    heard = stt.transcribe(wav_bytes(audio), "speech.wav", lang, vocabulary=words)["text"]
                     asr_ms = (time.perf_counter() - t0) * 1000
                     rule = P.parse(heard, cams, zones, llm=llm).rule
                     ok, bad = check(rule.model_dump() if rule else None, exp)
@@ -161,9 +226,12 @@ def main() -> None:
         res["rows"] = rows
         out["sets"][name] = res
         print(name, {k: v for k, v in res.items() if k != "rows"}, flush=True)
-    for d in (work_dir() / "results", ROOT / "docs" / "results"):
+    name = "rule_parsing_spoken_dev.json" if a.dev else "rule_parsing_spoken.json"
+    on_chip = "hailo" in (backend, out["llm_backend"])
+    for d in result_dirs(a.dev, a.work_only, on_chip):
         d.mkdir(parents=True, exist_ok=True)
-        (d / "rule_parsing_spoken.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+        (d / name).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"wrote {d / name}", flush=True)
 
 
 if __name__ == "__main__":

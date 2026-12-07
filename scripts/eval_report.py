@@ -38,7 +38,7 @@ sys.path.insert(0, str(ROOT))
 from sayguard import report as R  # noqa: E402
 from sayguard.config import load_config, work_dir  # noqa: E402
 from sayguard.events import EventStore  # noqa: E402
-from sayguard.llm import LLMClient  # noqa: E402
+from sayguard.llm import LLMClient, make_llm  # noqa: E402
 from sayguard.types import Event  # noqa: E402
 
 RULES = [  # (id, name, type, severity, message)
@@ -135,7 +135,7 @@ def main() -> None:
     a = ap.parse_args()
     cfg = load_config()
     cams = [{"id": c["id"], "name": c["name"], "zone": c["zone"]} for c in cfg["cameras"]]
-    llm = LLMClient(cfg["llm"]["base_url"], cfg["llm"]["model"], 120)
+    llm = make_llm(cfg, min_timeout_s=120)
     if not llm.available():
         raise SystemExit("LLM server not reachable: start Ollama (or hailo-ollama) first")
     rng = random.Random(20261019)

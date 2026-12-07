@@ -1,0 +1,17 @@
+# What the installed product's bundled Python carries (C5, #50): the server and the chip side, no PyTorch (D4).
+# build.ps1 installs these as wheels for Windows, Python 3.12 (cp312, win_amd64) into the bundled Python.
+# HailoRT's own wheel is not here: it comes from the official MSI, after that is installed (install_hailort_wheel.ps1).
+# Tests, evaluation and training tools (pytest, pycocotools, ultralytics, torch, transformers) stay out.
+opencv-python-headless
+numpy
+pillow
+pyyaml
+pydantic>=2
+fastapi
+uvicorn
+python-multipart
+httpx
+psutil
+opencc-python-reimplemented
+ftfy
+regex

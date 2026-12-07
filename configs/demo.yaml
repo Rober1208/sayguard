@@ -1,0 +1,138 @@
+# 12/19 demo (B16, #53; the captain's single setting of 12/2), on demo laptop 2 with the UGen300 (docs/DEMO_LAPTOPS.md,
+# docs/DEMO_CHECKLIST.md).  It replaces the two modes (demo_helmet.yaml, demo_warehouse.yaml, kept but no longer used
+# in the demo): no mode to switch, no floor plan.  Everything runs on this PC with no internet and no PyTorch: the
+# models are demo_helmet.yaml's (detector, check and language model on the chip), except speech: SenseVoice-Small with
+# its encoder on the chip (#164) instead of Whisper-Small.  c1's
+# `tools/demo/provision_laptop2.ps1 -Step Mode -Mode demo` (C10, #52) points the SayGuard service at this file, so the
+# service starts with it after a cold boot (@work is then %ProgramData%\SayGuard).
+#
+# 16 cameras (the captain, 12/2; #138 comment 7337026085), no local copy anywhere:
+# - cam01-cam13 are laptop 1's simulated cameras (tools/camsim, scripts/fake_cameras.py): Hikvision paths, laptop 1 at
+#   192.0.2.1, port 8554, sub stream, no login.  Laptop 1 sends them in this order (camsim.env.cmd):
+#     --channels 13 --codec h264 --names W09-01,...,W09-12,Hardhat --input <folder> --input webcam
+#   - channels 1-12 (W09-01 ... W09-12): the 12 videos of Warehouse_009 in name order, Camera_0000.mp4 ...
+#     Camera_0011.mp4 (5 minutes each, looped).  The folder holds those 12 videos and no other: one more video and the
+#     webcam is no longer channel 13.  Warehouse_009 is a development scene (scripts/make_site_streams.py).
+#   - channel 13 (Hardhat): the hard-hat webcam on laptop 1 (B17, #138), the only camera with the hard-hat rule.
+# - cam14-cam16 (W10-01 ... W10-03) play files on this laptop, looped: cameras 0, 5 and 10 of Warehouse_010, another
+#   warehouse (scripts/fetch_smartspaces.py and scripts/make_site_streams.py train/Warehouse_010 --cameras 0 5 10; c1
+#   copies them from the USB stick, #52).  Warehouse_010 is a held-out test scene: it is played only on the two demo
+#   laptops and never used to tune any parameter (the captain, 12/2).
+# Both warehouses: NVIDIA PhysicalAI-SmartSpaces, MTMC_Tracking_2026 (synthetic, CC BY 4.0).  site_name, the Site line
+# at the top of the dashboard, says so.  The long form, "All warehouse videos: NVIDIA PhysicalAI-SmartSpaces open dataset
+# (synthetic, CC BY 4.0) · Hardhat: live webcam", is cut off at 1536 px wide (a 1920 px laptop screen at 125 %), so
+# this is a short one: written by lead, approved by the captain on 12/2 (#53 comment 7345852307).  The run-through
+# checks on laptop 2's own screen that it is whole and clear of "SayGuard" (docs/DEMO_CHECKLIST.md, section 6).
+# The hard-hat detector boxes heads and hard hats, not whole people or robots, so the warehouse tiles show heads only.
+# The first full run says how the chip copes with 16 cameras (#138).
+
+local_file: "@work/state-demo/local.yaml"
+
+site_name: "Synthetic warehouse videos: NVIDIA, CC BY 4.0 · Hardhat: live webcam"
+
+# The chip's numbers (frame rates, latencies, the load) are never shown to others (AGENTS.md section 8, item 9).
+dashboard:
+  chip_numbers: hide
+
+detector:
+  backend: hailo
+  hef: "@work/models/helmet_yolov8s.hef"
+  imgsz: 640
+  conf: 0.25
+
+open_vocab:
+  enabled: false                # YOLO-World needs PyTorch, which laptop 2 does not have
+
+verifier:
+  enabled: true
+  backend: clip_hailo
+  hef: "@work/models/clip_vit_b_32.hef"
+  probe: "@work/models/helmet_probe.npz"
+
+# Door check on the webcam (the captain, 12/5; sayguard/gate.py): two of the team are registered under @work/gate
+# (scripts/gate_enroll.py; never in the repository).  Registered, hard hat and vest: "pass" (a green card, no sound);
+# registered but without one of them: "gear"; anyone else: "unknown" (both ring).  Faces: the Hailo Model Zoo's
+# scrfd_2.5g and arcface_mobilefacenet HEFs (InsightFace weights: non-commercial research only).  Vest: a probe on the
+# chip's CLIP features (scripts/build_vest_crops.py, Ultralytics Construction-PPE, CC BY 4.0).  The hard hat comes
+# from the detector's box on that head.  With the gate on, turn the webcam's own hard-hat rule off on the dashboard,
+# or one person without a hard hat rings twice.
+gate:
+  enabled: true
+  camera: cam13
+  backend: hailo
+  rate_hz: 3                    # looks a second, only while the detector sees a head at the door
+  match_threshold: 0.45         # to be set on the two people's validation photos (scripts/gate_enroll.py check)
+  min_face_px: 60
+  show_faces: true              # the door camera's tile without face blur (the captain, 12/6); other tiles keep blur_faces
+  gallery: "@work/gate"
+  models:
+    face_detector: "@work/models/face/scrfd_2.5g_v5.5.0.hef"
+    face_id: "@work/models/face/arcface_mobilefacenet_v5.5.0.hef"
+    vest_probe: "@work/models/vest_probe_hailo.npz"
+
+llm:
+  backend: hailo
+  hef: "@work/models/genai/Qwen2.5-1.5B-Instruct.hef"
+  model: "qwen2.5:1.5b"
+  timeout_s: 60
+
+asr:
+  # SenseVoice-Small (#164; laptop 2 since 12/5): its tokens are whole characters, so Chinese comes out without the "?"
+  # that Whisper-Small on the chip writes.  Its 4 files are in @work/models/sensevoice (bring them along when laptop 2
+  # is reinstalled).  Back to Whisper-Small: backend hailo, which reads hef.
+  backend: hailo_sensevoice
+  hef: "@work/models/genai/Whisper-Small.hef"
+  language: en                  # the demo speaks English: switch the dashboard to EN before a spoken rule
+  timeout_s: 30
+
+streams:
+  fps: 10
+  tile_width: 640
+
+privacy:
+  blur_faces: true
+
+cameras:
+  - {id: cam01, name: "W09-01",  zone: warehouse, brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 1,  stream: sub, user: ""}
+  - {id: cam02, name: "W09-02",  zone: warehouse, brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 2,  stream: sub, user: ""}
+  - {id: cam03, name: "W09-03",  zone: warehouse, brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 3,  stream: sub, user: ""}
+  - {id: cam04, name: "W09-04",  zone: warehouse, brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 4,  stream: sub, user: ""}
+  - {id: cam05, name: "W09-05",  zone: warehouse, brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 5,  stream: sub, user: ""}
+  - {id: cam06, name: "W09-06",  zone: warehouse, brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 6,  stream: sub, user: ""}
+  - {id: cam07, name: "W09-07",  zone: warehouse, brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 7,  stream: sub, user: ""}
+  - {id: cam08, name: "W09-08",  zone: warehouse, brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 8,  stream: sub, user: ""}
+  - {id: cam09, name: "W09-09",  zone: warehouse, brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 9,  stream: sub, user: ""}
+  - {id: cam10, name: "W09-10",  zone: warehouse, brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 10, stream: sub, user: ""}
+  - {id: cam11, name: "W09-11",  zone: warehouse, brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 11, stream: sub, user: ""}
+  - {id: cam12, name: "W09-12",  zone: warehouse, brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 12, stream: sub, user: ""}
+  - {id: cam13, name: "Hardhat", zone: workshop,  brand: hikvision, ip: "192.0.2.1", port: 8554, channel: 13, stream: sub, user: ""}
+  - {id: cam14, name: "W10-01",  zone: warehouse, source: "@work/videos/site/Warehouse_010/Camera_0000.mp4"}
+  - {id: cam15, name: "W10-02",  zone: warehouse, source: "@work/videos/site/Warehouse_010/Camera_0005.mp4"}
+  - {id: cam16, name: "W10-03",  zone: warehouse, source: "@work/videos/site/Warehouse_010/Camera_0010.mp4"}
+
+zones:                          # display names; spoken rules may use either form
+  warehouse: {en: "Warehouse", zh: "倉庫"}
+  workshop:  {en: "Workshop",  zh: "工作坊"}
+
+rules_file: "@work/state-demo/rules.json"
+events_db: "@work/state-demo/events.db"
+snapshots_dir: "@work/state-demo/snapshots"
+retention_days: 14
+
+# Example sentences under "Say a rule": a warehouse and a workshop one in each language, every one all-day (it works in
+# a daytime show).
+examples:
+  - "Warn me if more than 3 people are in the warehouse"
+  - "Alert me if anyone in the workshop is without a hard hat for more than 5 seconds"
+  - "倉庫超過3個人要提醒"
+  - "工作坊有人沒戴安全帽超過5秒就通知我"
+
+# Loaded on the first start (when rules_file does not exist yet): the hard-hat rule, on the webcam only.  The 12
+# warehouse cameras get no default rule.
+default_rules:
+  - name: "Hard hat required on site"
+    type: no_helmet
+    cameras: ["cam13"]
+    min_duration_s: 2.0
+    severity: high
+    message: "Person without a hard hat"

@@ -13,6 +13,10 @@ to the double-check", never "pending re-check" (they would wait forever).
 The window is capped at a week: the stats are computed in Python over the rows, and a
 week at demo alert rates (~90k rows of 9 small columns, read in pages) keeps both the
 memory and each hold of the store lock small while the camera thread keeps writing.
+
+System events (a camera going offline and coming back; docs/INTERFACES.md section 10) are not
+violations: they never enter the numbers above or the LLM's facts, and get a section of their own
+("System"), written by the template after the three report sections.
 """
 from __future__ import annotations
 
@@ -31,6 +35,12 @@ MAX_HOURS = 24 * 7
 CHECKED_TYPE = "no_helmet"  # the only rule type the pipeline sends to the double-check
 # what compute_stats reads; box/extra/snapshot are never needed and are the bulk of a row
 COLUMNS = ("id", "ts", "cam_id", "cam_name", "rule_name", "rule_type", "severity", "message", "verified")
+# what system_stats reads: system events are few, and their extra is small (reason, offline_s)
+SYSTEM_COLUMNS = ("id", "ts", "seq", "cam_id", "cam_name", "rule_id", "message", "extra")
+SYSTEM_ITEMS = 10           # the most recent outages listed one by one
+# the same names as sayguard.events (not imported here, so building a report needs no OpenCV)
+VIOLATION, SYSTEM = "violation", "system"
+CAMERA_OFFLINE, CAMERA_ONLINE = "system_camera_offline", "system_camera_online"
 
 TEXT: dict[str, dict[str, str]] = {
     "zh": {
@@ -97,6 +107,23 @@ TEXT: dict[str, dict[str, str]] = {
         "fix_false_alarm": "檢查此攝影機的角度與照明，讓複核能清楚看到頭部。",
         "ask": "請只根據以下 JSON 統計資料，用繁體中文撰寫今日安全報告。",
         "length": "Keep it under 350 Chinese characters.",
+        "h_system": "系統",
+        "sys_none": "過去 {h} 小時沒有系統事件。",
+        "sys_offline_n": "攝影機斷線 {n} 次：{cams}。",
+        "sys_cam_item": "{cam} {n} 次",
+        "sys_still": "報告產生時仍斷線：{cams}。",
+        "sys_since": "{cam}（{time} 起）",
+        "sys_how": "攝影機連續沒有畫面至少達到設定的秒數（streams.offline_after_s，預設 10 秒；第一次連線還沒結束時等 60 秒，設定更長時照設定；SayGuard 剛啟動、改過攝影機或電腦剛醒來時會更晚）才記一筆斷線；畫面回來、持續送約 3 秒後才記恢復（不到約 2 秒就又停的不算；比 2.5 fps 慢的攝影機更久），畫面一直有回來、空檔都短於設定秒數的，從第一張到最新一張持續設定秒數的 3 倍（預設 30 秒）也記；離線時間從記錄斷線算到記錄恢復。",
+        "sys_out": "`{start}` {cam} 斷線（{reason}），`{end}` 恢復，離線 {dur}",
+        "sys_out_open": "`{start}` {cam} 斷線（{reason}），報告產生時仍未恢復",
+        "sys_out_removed": "`{start}` {cam} 斷線（{reason}），未恢復（這支攝影機之後已移除）",
+        "sys_back": "`{end}` {cam} 恢復連線，離線 {dur}（斷線始於報告期間之前）",
+        "sys_back_nodur": "`{end}` {cam} 恢復連線（斷線始於報告期間之前，離線多久不明）",
+        "sys_other": "`{time}` {cam}：{message}",
+        "sys_more": "另有 {n} 段較早的斷線或系統事件未列出。",
+        "reason_lost": "畫面中斷", "reason_cannot_open": "無法連線", "reason_connecting": "連線後一直沒有畫面",
+        "reason_unknown": "沒有畫面",
+        "dur_h": "{h} 小時 {m} 分", "dur_m": "{m} 分 {s} 秒", "dur_s": "{s} 秒",
     },
     "en": {
         "lang_name": "English",
@@ -162,6 +189,23 @@ TEXT: dict[str, dict[str, str]] = {
         "fix_false_alarm": "Check this camera's angle and lighting so the double-check sees heads clearly.",
         "ask": "Write today's safety report in English using ONLY the JSON stats below.",
         "length": "Keep it under 200 words.",
+        "h_system": "System",
+        "sys_none": "No system events in the last {h} hours.",
+        "sys_offline_n": "Cameras went offline {n_times}: {cams}.",
+        "sys_cam_item": "{cam} {n}",
+        "sys_still": "Still offline when this report was made: {cams}.",
+        "sys_since": "{cam} (since {time})",
+        "sys_how": "An outage is recorded once a camera has sent no picture for at least streams.offline_after_s (10 s by default; 60 s, or the setting if longer, while its first connection is still being made; later just after SayGuard starts, the cameras are changed or the PC wakes), and its return about 3 s after its pictures come back, if they keep coming (pictures for less than about 2 s do not count; longer for a camera slower than 2.5 fps), or once its pictures have kept coming, never streams.offline_after_s apart, for 3 times that setting (30 s by default); the time offline counts from the outage being recorded to the return being recorded.",
+        "sys_out": "`{start}` {cam} went offline ({reason}), back at `{end}` after {dur}",
+        "sys_out_open": "`{start}` {cam} went offline ({reason}) and was not back when this report was made",
+        "sys_out_removed": "`{start}` {cam} went offline ({reason}) and never came back (the camera was removed since)",
+        "sys_back": "`{end}` {cam} came back online after {dur} (it went offline before this report's period)",
+        "sys_back_nodur": "`{end}` {cam} came back online (it went offline before this report's period; for how long is not known)",
+        "sys_other": "`{time}` {cam}: {message}",
+        "sys_more": "{n} earlier outages or other system events are not listed.",
+        "reason_lost": "stream lost", "reason_cannot_open": "cannot connect", "reason_connecting": "no picture since connecting",
+        "reason_unknown": "no picture",
+        "dur_h": "{h} h {m} min", "dur_m": "{m} min {s} s", "dur_s": "{s} s",
     },
 }
 
@@ -356,6 +400,114 @@ def template_body(s: dict, lang: str) -> str:
     lines = [f"## {t['h_summary']}", _summary(s, t), "", f"## {t['h_findings']}", *_findings(s, t), "",
              f"## {t['h_actions']}", *[f"- {a}" for a in _actions(s, t)]]
     return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ system events
+
+def system_stats(events: list[dict], cameras: list[dict], open_now: dict[str, float] | None = None) -> dict[str, Any]:
+    """The system events of the window (rows of SYSTEM_COLUMNS), outages paired per camera in the order
+    they were written (seq).  An online event whose offline event lies before the window is listed on its
+    own; an offline event without an online one is still open.  open_now (EventStore.offline_since()) gives
+    the cameras offline right now, whenever that began, so one down since before the window is not missed;
+    a camera no longer in `cameras` is left out of it (deleted while down: it never comes back)."""
+    names = {c["id"]: c.get("name") or c["id"] for c in cameras}
+    same = Counter(names.values())
+
+    def label(cam_id: str, stored: str | None = None) -> str:
+        """The camera's name, with its id when another camera has the same name: counts and "since" times are
+        per camera, never merged by name."""
+        name = names.get(cam_id) or stored or cam_id
+        clash = same.get(name, 0) > 1 or (cam_id not in names and name in same)
+        return f"{name} ({cam_id})" if clash and name != cam_id else name
+
+    def cam_name(e: dict) -> str:
+        return label(e["cam_id"], e.get("cam_name"))
+
+    def secs(x) -> float | None:
+        return float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) else None
+
+    items: list[dict] = []
+    opened: dict[str, dict] = {}
+    offline: Counter = Counter()
+    for e in sorted(events, key=lambda e: (e.get("seq") is None, e.get("seq") or 0, e["ts"])):
+        extra = e.get("extra") if isinstance(e.get("extra"), dict) else {}
+        if e["rule_id"] == CAMERA_OFFLINE:
+            if e["cam_id"] in opened:   # a second offline while one is open: only rows from the PR #5 draft have
+                continue                # it (the store refuses it now); the outage is the one already open
+            offline[cam_name(e)] += 1
+            # a camera deleted while it was down never gets its online event: "not back, removed", no duration
+            item = {"type": "outage", "camera": cam_name(e), "start": e["ts"], "end": None, "offline_s": None,
+                    "reason": extra.get("reason"), "removed": bool(names) and e["cam_id"] not in names}
+            opened[e["cam_id"]] = item
+            items.append(item)
+        elif e["rule_id"] == CAMERA_ONLINE:
+            item = opened.pop(e["cam_id"], None)
+            if item is None:
+                items.append({"type": "outage", "camera": cam_name(e), "start": None, "end": e["ts"],
+                              "offline_s": secs(extra.get("offline_s")), "reason": None, "removed": False})
+            else:
+                item["end"], item["removed"] = e["ts"], False
+                item["offline_s"] = secs(extra.get("offline_s"))
+                if item["offline_s"] is None:
+                    item["offline_s"] = max(0.0, e["ts"] - item["start"])
+        else:                           # a system event of another type (docs/INTERFACES.md section 10)
+            items.append({"type": "other", "camera": cam_name(e), "time": e["ts"], "message": e.get("message") or ""})
+    order = lambda it: it["start"] if it.get("start") is not None else it.get("end") or it.get("time") or 0.0
+    items.sort(key=order)
+    if open_now is None:            # from the window's own events only
+        down = {cam: it["start"] for cam, it in opened.items() if not it["removed"]}
+    else:
+        down = {cam: ts for cam, ts in open_now.items() if not names or cam in names}
+    still = sorted(((label(cam), ts) for cam, ts in down.items()), key=lambda x: (x[0], x[1]))
+    return {
+        "events": len(events),
+        "camera_offline": sum(offline.values()),
+        "offline_by_camera": _ranked(offline),
+        "still_offline": [name for name, _ in still],
+        "still_offline_since": {name: ts for name, ts in still},
+        "items": items[-SYSTEM_ITEMS:],
+        "items_total": len(items),
+    }
+
+
+def _duration(x: float | None, t: dict[str, str]) -> str:
+    s = int(round(x or 0))
+    h, rest = divmod(s, 3600)
+    m, s = divmod(rest, 60)
+    return t["dur_h"].format(h=h, m=m) if h else t["dur_m"].format(m=m, s=s) if m else t["dur_s"].format(s=s)
+
+
+def system_section(sys: dict, hours: float, t: dict[str, str]) -> list[str]:
+    """The report's System section: outages per camera, the cameras still offline, the latest events."""
+    out = [f"## {t['h_system']}"]
+    still = [t["sys_since"].format(cam=c, time=_stamp(sys["still_offline_since"][c])) for c in sys["still_offline"]]
+    if not sys["events"]:
+        out.append(f"- {t['sys_none'].format(h=_num(hours))}")
+        return out + ([f"- {t['sys_still'].format(cams=t['sep'].join(still))}"] if still else [])
+    if sys["camera_offline"]:
+        cams = t["sep"].join(t["sys_cam_item"].format(cam=c, n=n) for c, n in sys["offline_by_camera"].items())
+        n = sys["camera_offline"]
+        out.append(f"- {t['sys_offline_n'].format(n=n, n_times=_en_count(n, 'time'), cams=cams)}")
+    if still:
+        out.append(f"- {t['sys_still'].format(cams=t['sep'].join(still))}")
+    if any(it["type"] == "outage" for it in sys["items"]):
+        out.append(f"- {t['sys_how']}")
+    for it in sys["items"]:
+        if it["type"] == "other":
+            line = t["sys_other"].format(time=_stamp(it["time"]), cam=it["camera"], message=it["message"])
+        elif it["start"] is None:
+            # an online event from the PR #5 draft has no offline_s: say so rather than "0 s"
+            key = "sys_back" if it["offline_s"] is not None else "sys_back_nodur"
+            line = t[key].format(end=_stamp(it["end"]), cam=it["camera"], dur=_duration(it["offline_s"], t))
+        else:
+            reason = t.get(f"reason_{it['reason']}", t["reason_unknown"])
+            key = "sys_out" if it["end"] is not None else "sys_out_removed" if it["removed"] else "sys_out_open"
+            line = t[key].format(start=_stamp(it["start"]), end=_stamp(it["end"]) if it["end"] is not None else "",
+                                 cam=it["camera"], reason=reason, dur=_duration(it["offline_s"], t))
+        out.append(f"- {line}")
+    if sys["items_total"] > len(sys["items"]):
+        out.append(f"- {t['sys_more'].format(n=sys['items_total'] - len(sys['items']))}")
+    return out
 
 
 # ------------------------------------------------------------------ LLM
@@ -655,7 +807,9 @@ def build_report(store: EventStore, llm: LLMClient | None, cameras: list[dict], 
     now = time.time() if now is None else float(now)
     hours = min(MAX_HOURS, max(0.25, float(hours)))
     t0 = now - hours * 3600
-    stats = compute_stats(store.between(t0, now + 1, COLUMNS), cameras, t0, now)
+    stats = compute_stats(store.between(t0, now + 1, COLUMNS, kind=VIOLATION), cameras, t0, now)
+    open_now = store.offline_since() if callable(getattr(store, "offline_since", None)) else None
+    system = system_stats(store.between(t0, now + 1, SYSTEM_COLUMNS, kind=SYSTEM), cameras, open_now)
     # mode "hybrid" (default): every number, table and the summary come from the stats and the
     # LLM only drafts the actions.  A 1.5B model writing the whole report passed the numbers
     # check yet misattributed counts and invented terms in testing, so "llm" is opt-in.
@@ -677,6 +831,9 @@ def build_report(store: EventStore, llm: LLMClient | None, cameras: list[dict], 
             note = f"{note}; {note2}" if note else note2
     if body is None:
         body = template_body(stats, lang)
+    # after the three sections the LLM's draft is checked against, whichever wrote them
+    body = "\n".join([body, "", *system_section(system, stats["hours"], t)])
+    stats["system"] = system
     h = _num(stats["hours"])
     title = t["title_day"] if abs(hours - 24) < 1e-6 else t["title_hours"].format(h=h)
     model = getattr(llm, "model", "LLM")

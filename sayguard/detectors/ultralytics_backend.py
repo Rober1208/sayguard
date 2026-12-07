@@ -3,10 +3,13 @@ from __future__ import annotations
 
 import numpy as np
 
+from .. import codes
 from ..types import Detection
 
 
 class UltralyticsDetector:
+    _closed = False      # a class attribute so that status() works on an object made without __init__
+
     def __init__(self, weights: str, imgsz: int = 640, conf: float = 0.35, half: bool = True,
                  classes: list[str] | None = None, name: str | None = None):
         import torch
@@ -23,6 +26,17 @@ class UltralyticsDetector:
         # warm-up so the first real batch is not slow
         self.model.predict([np.zeros((imgsz, imgsz, 3), np.uint8)], imgsz=imgsz, device=self.device,
                            quantize=16 if self.half else 32, verbose=False)
+
+    def status(self) -> dict:
+        # ok until close(): the constructor loads torch and the weights and raises if it cannot, so a SayGuard
+        # whose PC backend is missing something does not start at all. There is no "no_runtime" to report here.
+        # After close() it is "disabled", like the chip detector: switched off on purpose, with no error text.
+        if self._closed:
+            return {"ok": False, "code": codes.DISABLED, "error": None, "retry_in_s": None}
+        return {"ok": True, "code": codes.OK, "error": None, "retry_in_s": None}
+
+    def close(self) -> None:
+        self._closed = True      # nothing to release: the weights go when the object does
 
     def infer(self, frames: list[np.ndarray]) -> list[list[Detection]]:
         if not frames:

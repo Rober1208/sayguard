@@ -1,0 +1,5 @@
+#!/bin/sh
+# commit 之後：列出別人給你的新留言，並提醒這次改到誰負責的檔案（tools/team.py）
+. "$(dirname "$0")/_python.sh" || exit 0
+"$PY" "$(git rev-parse --show-toplevel)/tools/team.py" hook post-commit
+exit 0

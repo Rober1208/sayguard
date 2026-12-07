@@ -21,3 +21,20 @@ docs/交件清單.md
 # Hailo build artefacts and the Dataflow Compiler wheel (Hailo Developer Zone licence, not redistributable)
 *.har
 *.whl
+# HailoRT writes this into the working directory
+hailort.log
+
+# 每個 agent 自己的設定（tools/team.py）
+.team-as
+.claude/settings.local.json
+.claude/worktrees/
+
+# C2: WinSW is downloaded at build time (installer/fetch_winsw.ps1), never committed
+installer/winsw/
+
+# C5: build output of installer/build.ps1 and the installers it makes, never committed
+installer/build/
+dist/
+
+# compute monitor: laptop 2's address for view_on_laptop1.cmd, kept on the laptops only
+tools/ugen_monitor/laptop2_address.txt

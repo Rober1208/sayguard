@@ -1,0 +1,72 @@
+# Demo footage package (A15, #44): the eight recordings that demo laptop 1 sends out as its "cameras" (hard-hat
+# mode, docs/DEMO_CHECKLIST.md). Warehouse mode is not here: laptop 2 plays Warehouse_009 from its own disk
+# (configs/demo_warehouse.yaml).
+#
+# The footage is NOT in git (docs/VIDEO_SOURCES.md says how to get it). This file lists what it is, where
+# it came from, under which licence and how to credit it, and which camera of the demo it plays.
+#   python scripts/convert_footage.py --list          which clips there are and whether their sources are on disk
+#   python scripts/footage_check.py <video> ...       contact sheet and the loop seam
+#   python scripts/convert_footage.py                 <work dir>/footage/demo/<format>/<id>.mp4
+# Laptop 1 gives channel N the Nth file of its streams folder in name order, so the ids are cam01 ... cam08:
+# copy <work dir>/footage/demo/720p_h264/cam01.mp4 ... cam08.mp4 into <work dir>/videos/streams/.
+# The credits in docs/VIDEO_SOURCES.md and docs/VIDEO_SOURCES.zh-TW.md repeat the id, source_url, licence
+# and attribution of every clip here (tests/test_demo_footage_config.py checks that they do).
+#
+# formats: what every clip is made in. A clip's extra_formats adds to it (H.265 for the compatibility example).
+#
+# Fields of a clip (required: id, mode, camera, source, source_url, license, license_url, attribution, use;
+# title, start_s, length_s, fps, extra_formats and group are optional):
+#   id           file name of its outputs (<resolution>_<codec>/<id>.mp4); lower case, digits, _
+#   mode         hardhat | warehouse
+#   camera       the camera of the demo it plays: channel N of laptop 1, named as in docs/DEMO_CHECKLIST.md
+#                (camsim --names) and, for channels 1-4, configs/demo_helmet.yaml
+#   source       the raw video on this PC ("@work/..." = under the work directory)
+#   source_url   the page the clip comes from (https)
+#   license      licence name; license_url the licence text (https)
+#   attribution  the credit line to show, or why none is needed
+#   use          any | demo-laptops-only. The retained test scenes (W010, W013, W015, W018, W019, W022) may
+#                be shown on the two demo laptops only, so a clip of one of them must say demo-laptops-only
+#   title        what the source calls it
+#   start_s, length_s   cut from the source (length_s left out = to the end); default start 0
+#   fps          output frame rate (default loop.fps)
+#   group        clips of one group are played in sync (one scene's cameras): start_s, length_s and fps must match
+#
+# Faces: the captain decided on 11/14 that the actors' faces are shown as they are (no blurring, no other
+# clip), so there is no face check (#44).
+#
+# Licences were copied from docs/VIDEO_SOURCES.md and docs/LICENSES.md. The Mixkit clips were audited by
+# lead on 11/14 (public showing is fine; no scripted downloads, no use to train, calibrate or measure on).
+# hh09 of the Mixkit list (a gloved hand only, which drew a false hard-hat alert) and hh10 are not in the package.
+
+formats: [720p_h264]
+
+# Burned into every clip, top right (fake_cameras.py writes the camera name top left and its clock along the bottom).
+# The Mixkit licence forbids a false or misleading depiction of the people in the clips: they are actors, and the
+# demo raises "no hard hat" alerts on them (lead's licence audit, #44, 11/14).
+caption: "Simulated scene: Mixkit stock footage, actors"
+
+loop:
+  min_loop_s: 300       # shortest finished file; shorter cuts are repeated (the loop is seamless, so repeating is safe).
+                        # fake_cameras.py stalls about 0.6 s when it starts a file over, so a long file stalls rarely.
+  crossfade_s: 1.0      # the last second of the cut is blended into its first second, so the loop point does not jump
+  fps: 25
+
+templates:
+  mixkit: &mixkit
+    mode: hardhat
+    license: "Mixkit Stock Video Free License"
+    license_url: "https://mixkit.co/license/#videoFree"
+    attribution: "Not required by the licence. Credit shown anyway: Video by Mixkit (https://mixkit.co), Mixkit Stock Video Free License"
+    use: any
+    start_s: 0
+
+clips:
+  # channel N of laptop 1 = camNN; cam07 and cam08 are also made in H.265 (camsim's example sends those two as H.265)
+  - {<<: *mixkit, id: cam01, camera: "Gate", title: "Man on the phone near a construction site", source: "@work/videos/raw/mixkit-1442.mp4", source_url: "https://mixkit.co/free-stock-video/man-on-the-phone-near-a-construction-site-1442/"}
+  - {<<: *mixkit, id: cam02, camera: "Office", title: "Young people working together in the office", source: "@work/videos/raw/mixkit-42641.mp4", source_url: "https://mixkit.co/free-stock-video/young-people-working-together-in-the-office-42641/"}
+  - {<<: *mixkit, id: cam03, camera: "Excavation", title: "Excavation crane lifts a rock into a truck", source: "@work/videos/raw/mixkit-4069.mp4", source_url: "https://mixkit.co/free-stock-video/excavation-crane-lifts-a-rock-into-a-truck-4069/"}
+  - {<<: *mixkit, id: cam04, camera: "Scaffold", title: "Two construction workers", source: "@work/videos/raw/mixkit-1436.mp4", source_url: "https://mixkit.co/free-stock-video/two-construction-workers-1436/"}
+  - {<<: *mixkit, id: cam05, camera: "Framing", title: "Construction workers at a house under construction", source: "@work/videos/raw/mixkit-1459.mp4", source_url: "https://mixkit.co/free-stock-video/construction-workers-at-a-house-under-construction-1459/"}
+  - {<<: *mixkit, id: cam06, camera: "Welding", title: "Welder working at a construction", source: "@work/videos/raw/mixkit-4125.mp4", source_url: "https://mixkit.co/free-stock-video/welder-working-at-a-construction-4125/"}
+  - {<<: *mixkit, id: cam07, camera: "Aisle", title: "Young worker doing inventory", source: "@work/videos/raw/mixkit-4705.mp4", source_url: "https://mixkit.co/free-stock-video/young-worker-doing-inventory-4705/", extra_formats: [720p_h265]}
+  - {<<: *mixkit, id: cam08, camera: "Dock", title: "Courier worker preparing boxes on a loading truck", source: "@work/videos/raw/mixkit-31346.mp4", source_url: "https://mixkit.co/free-stock-video/courier-worker-preparing-boxes-on-a-loading-truck-31346/", extra_formats: [720p_h265]}
