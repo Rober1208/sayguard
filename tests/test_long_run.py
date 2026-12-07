@@ -30,7 +30,8 @@ def test_live_pipeline_asks_for_full_speed(monkeypatch):
     calls, started = [], []
     monkeypatch.setattr(resources, "keep_full_speed", lambda: calls.append(1) or True)
     fake = SimpleNamespace(states={}, verifier=SimpleNamespace(start=lambda: started.append("verifier")),
-                           _thread=SimpleNamespace(start=lambda: started.append("loop")))
+                           _thread=SimpleNamespace(start=lambda: started.append("loop")),
+                           offline_watch=SimpleNamespace(start=lambda: None))       # B7 (#34)
     Pipeline.start(fake)
     assert calls == [1] and started == ["verifier", "loop"]
 

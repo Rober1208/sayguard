@@ -3,11 +3,10 @@ English | [繁體中文](README.zh-TW.md)
 # Stage I results
 
 The measurements behind the [README](../../README.md). Unless marked otherwise, everything here was
-measured on the PC prototype (NVIDIA GeForce RTX 5060 Ti, 18–19 October 2026) with the same networks
-that will run on the Hailo-10H. Two sections are exceptions and say so: the
-[Hailo-10H build](#hailo-10h-build) (Hailo's compiler and emulator, on the PC's CPU under WSL and on
-a Colab T4, 18–22 October) and the [spoken-rule test](#spoken-not-typed-synthetic-speech) (a Colab
-L4). Figures marked **reference** are Hailo's published figures; **estimate** means derived from
+measured on the PC prototype (NVIDIA GeForce RTX 5060 Ti, 18–19 October 2026). Two sections used other hardware. The
+[Hailo-10H build](#hailo-10h-build) used Hailo's compiler and emulator on the PC's CPU under WSL and on
+a Colab T4 (18–22 October). The [spoken-rule test](#spoken-not-typed-synthetic-speech) ran on a Colab L4.
+Figures marked **reference** are Hailo's published figures. An **estimate** is derived from
 them. The raw JSON files sit next to this page, [FACTS.md](../FACTS.md) lists every published
 number, and [SETUP.md](../SETUP.md) shows how to re-run them.
 
@@ -389,14 +388,12 @@ Source: `site_eval*.json` (final run), `frozen/` (frozen run), `site_by_zone_kin
 
 ## Hailo-10H build
 
-With no device yet, Stage I took the vision networks through Hailo's real toolchain
-(Dataflow Compiler 5.4.0 with Hailo Model Zoo recipes) and measured the cost of INT8 in the
-compiler's quantized emulator, which models the chip's INT8 arithmetic; figures from the chip itself
-come in Stage II. Both detectors are compiled to HEFs (`helmet_yolov8s.hef` and `site_yolov8s.hef`,
-highest optimization level); the CLIP image encoder of the double-check is quantized and checked in
-the emulator, and compiling it to a HEF is Stage II work. The compiler does not support RTX 50-series
-GPUs, so the hard-hat build and the CLIP quantization ran on the CPU and the warehouse builds on a
-cloud T4, all without the GPU-only fine-tuning steps of quantization.
+In Stage I, before the device was available, the team used Hailo's Dataflow Compiler 5.4.0 with the
+Model Zoo recipes. The INT8 results below come from its quantized emulator. Both detectors were
+compiled to HEFs (`helmet_yolov8s.hef` and `site_yolov8s.hef`, highest optimization level). The CLIP
+image encoder was quantized and checked in the emulator at that stage, then compiled to a HEF in Stage II.
+The compiler did not support RTX 50-series GPUs. The hard-hat build and CLIP quantization ran on the CPU,
+and the warehouse builds ran on a cloud T4, all without the GPU-only fine-tuning steps.
 
 **Hard-hat detector**, on the same 2,001 test images, scored with pycocotools using the NMS settings
 built into the HEF (score ≥ 0.2, IoU 0.7):
@@ -427,13 +424,13 @@ calibrated on 64 site crops and tested on the same 193 crops as above.
 
 | Features → head | Accuracy | Wrong flag filtered | Real violation kept |
 |---|---|---|---|
-| PC (PyTorch) → PC head (shipped today) | 95.3 % | 95.7 % | 94.9 % |
+| PC (PyTorch) → Stage I PC head | 95.3 % | 95.7 % | 94.9 % |
 | Hailo INT8 → the same PC head | 94.3 % | 95.7 % | 92.9 % |
 | **Hailo INT8 → head retrained on INT8 features** | **95.3 %** | 96.8 % | 93.9 % |
 
 INT8 features keep a cosine similarity of 0.9634 to PyTorch's (float Hailo graph: 0.9999). Reusing
-the PC head loses a point; retraining the small head on the emulator's INT8 features recovers it, so
-Stage II retrains it on device features.
+the PC head loses a point. Retraining it on the emulator's INT8 features recovers that point. The
+Stage II host uses a head retrained on features from the chip. Its accuracy is outside this table.
 
 **Warehouse detector** (YOLOv8s, 6 classes), quantized with the same recipe as the hard-hat detector
 (512 calibration images, here a fixed random sample of the 8,000 training images, activations clipped
@@ -460,9 +457,8 @@ holds 80, so the compiler splits it into contexts that the chip runs in turn for
 | 960×960 | 3 | 17.2 MB | 64.0 GOPs | 109 min |
 | 544×960 | 4 | 18.1 MB | 36.3 GOPs | 112 min |
 
-Hailo's profiler gives no throughput for a multi-context model without measurements from the device,
-so the speed of both builds, and whether the 16:9 one is faster despite its extra context switching,
-is a Stage II measurement.
+Hailo's profiler gives no throughput for these multi-context builds without device measurements.
+The compile times above measure the builds. Device throughput stays on the test machine.
 
 The hard-hat detector was re-scored the same way: the PC prototype's float ONNX gives 0.8927,
 exactly the Hailo float graph, so the gap between 0.939 and 0.8927 comes from the evaluation (the
@@ -478,10 +474,10 @@ Source: `hailo_int8.json`, `pc_baseline.json`, `hailo_int8_c512.json`, `site_sam
 
 **Limits of these results**
 
-- **Not on the chip yet.** Nothing has run on a UGen300 or any other Hailo hardware; the INT8
-  figures come from Hailo's emulator. UGen300 load and latency figures are estimates from Hailo's
-  reference speeds. All LLM accuracy was measured with Ollama's qwen2.5:1.5b on the PC GPU (the
-  spoken-rule test on a Colab L4), not with the Hailo GenAI build, which is quantized differently.
+- **Hardware and evaluation.** In Stage II the active detector, the hard-hat CLIP image encoder,
+  Whisper and Qwen have run in one SayGuard process on one UGen300. Warehouse mode skips CLIP.
+  The INT8 accuracy here is from the emulator. The LLM scores use Ollama's `qwen2.5:1.5b` on the PC
+  GPU or the Colab L4 for speech. Hailo's GenAI build uses different quantization. Device measurements stay private.
 - **Test inputs.** Rule accuracy is measured on typed sentences and on synthetic speech, not on real
   officers' voices. The double-check's 94 hard-hat crops are
   labelled dataset crops standing in for the detector's real false flags. The report test uses 20
@@ -505,12 +501,10 @@ Source: `hailo_int8.json`, `pc_baseline.json`, `hailo_int8_c512.json`, `site_sam
 - **Outside the spec.** W020 (16 cameras) reaches MOTA 0.168.
 - One run per scene, no confidence intervals.
 
-**Not measured yet (Stage II)**
+**Outside these Stage I results**
 
-- On the UGen300: HEF throughput and latency over USB, hailo-ollama latency, power and end-to-end
-  alert latency.
-- The warehouse detector on the chip: throughput of its HEF and load at 12 cameras (the 12-camera
-  limit is a coverage spec, not a measured compute limit).
+- Stage II device throughput, latency and warehouse load stay on the test machine. The 12-camera
+  layout describes coverage. Capacity depends on the host and streams. The load test did not measure power.
 - Speech-to-text accuracy on real officers' voices on a real site.
 - Open-vocabulary detection and the head-size distance estimate in hard-hat mode; how often face
   pixelation misses a face.

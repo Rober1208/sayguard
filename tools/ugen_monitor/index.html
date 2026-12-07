@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SayGuard · Compute placement</title>
+<style>
+:root {
+  --bg: #0b1020; --bg2: #0f1629; --panel: #121a30; --panel2: #16203a; --line: #24304f; --line2: #2e3b60;
+  --text: #e6ebf5; --muted: #8b97b5; --dim: #5d6a8a;
+  --ugen: #2dd4bf; --ugen-bg: rgba(45, 212, 191, .10); --ugen-line: rgba(45, 212, 191, .45);
+  --cpu: #f5a524; --cpu-bg: rgba(245, 165, 36, .10); --cpu-line: rgba(245, 165, 36, .45);
+  --gpu: #a78bfa; --gpu-bg: rgba(167, 139, 250, .12); --gpu-line: rgba(167, 139, 250, .45);
+  --ok: #34d399; --warn: #fbbf24; --bad: #f87171;
+  --c-decode: #f5a524; --c-opencv: #fb923c; --c-python: #facc15; --c-main: #fde68a; --c-blas: #fdba74;
+  --c-other: #94a3b8; --c-dash: #f472b6; --c-rest: #475569;
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: radial-gradient(1200px 600px at 75% -10%, rgba(45, 212, 191, .07), transparent 60%),
+              radial-gradient(900px 500px at 0% 0%, rgba(99, 102, 241, .08), transparent 55%), var(--bg);
+  background-repeat: no-repeat; background-attachment: fixed;
+  color: var(--text); font: 14px/1.45 var(--sans); -webkit-font-smoothing: antialiased;
+}
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.app { max-width: 1880px; margin: 0 auto; padding: 18px 26px 22px; display: grid; gap: 16px; }
+
+/* top bar */
+.top { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 12px; flex: 1 1 0; min-width: 280px; }
+.mark { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; flex: none;
+  background: linear-gradient(135deg, rgba(45, 212, 191, .25), rgba(99, 102, 241, .25)); border: 1px solid var(--line2); }
+.brand h1 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: .2px; white-space: nowrap; }
+.brand .sub { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spacer { flex: 0; }
+.pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px;
+  border: 1px solid var(--line2); background: var(--panel); color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.pill b { color: var(--text); font-weight: 600; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); flex: none; }
+.dot.live { background: var(--ok); box-shadow: 0 0 0 0 rgba(52, 211, 153, .6); animation: pulse 1.6s infinite; }
+.dot.stale { background: var(--bad); }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, .55); } 70% { box-shadow: 0 0 0 7px rgba(52, 211, 153, 0); } 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); } }
+.pill.internal { border-color: rgba(248, 113, 113, .6); color: #fecaca; background: rgba(248, 113, 113, .12); }
+.pill.sim { border-color: rgba(167, 139, 250, .75); color: #ddd6fe; background: rgba(167, 139, 250, .16); font-weight: 700; }
+.pill.sim:empty { display: none; }
+.pill.rate, .pill.replay { border-color: rgba(251, 191, 36, .6); color: #fde68a; background: rgba(251, 191, 36, .1); }
+.seg { display: inline-flex; border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; flex: none; }
+.seg button { background: var(--panel); color: var(--muted); border: 0; padding: 5px 11px; font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.seg button.on { background: var(--panel2); color: var(--text); }
+
+/* KPI row */
+.kpis { display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr; gap: 14px; }
+.kpi { background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 13px; position: relative; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent, var(--line2)); }
+.kpi .label { color: var(--muted); font-size: 12.5px; display: flex; align-items: center; gap: 8px; }
+.kpi .value { font-size: 30px; font-weight: 650; margin-top: 4px; letter-spacing: -.3px; }
+.kpi .value small { font-size: 15px; color: var(--muted); font-weight: 500; margin-left: 4px; font-family: var(--sans); }
+.kpi .foot { color: var(--muted); font-size: 12.5px; margin-top: 4px; min-height: 18px; }
+.kpi.ugen { --accent: var(--ugen); } .kpi.cpu { --accent: var(--cpu); } .kpi.gpu { --accent: var(--gpu); } .kpi.mem { --accent: #60a5fa; }
+.bar { height: 8px; border-radius: 5px; background: rgba(255, 255, 255, .06); overflow: hidden; display: flex; margin-top: 9px; }
+.bar > i { display: block; height: 100%; transition: width .6s ease; }
+.sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin: 0 4px 0 0; vertical-align: 0; }
+
+/* panels */
+.panel { background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--line); border-radius: 14px; }
+.panel > header { display: flex; align-items: baseline; gap: 6px 12px; padding: 12px 16px 0; flex-wrap: wrap; }
+.panel > header h2 { margin: 0; font-size: 14.5px; font-weight: 620; white-space: nowrap; }
+.panel > header .hint { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-left: auto; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+/* flow diagram */
+.flow svg { width: 100%; height: auto; display: block; }
+.node rect.box { fill: var(--panel2); stroke: var(--line2); stroke-width: 1.2; }
+.node.cpu rect.box { fill: rgba(245, 165, 36, .07); stroke: var(--cpu-line); }
+.node.gpu rect.box { fill: rgba(167, 139, 250, .08); stroke: var(--gpu-line); }
+.node.ugen rect.box { fill: rgba(45, 212, 191, .07); stroke: var(--ugen-line); }
+.node.src rect.box { fill: rgba(148, 163, 184, .06); stroke: #3a4767; }
+.node.unknown rect.box { fill: rgba(148, 163, 184, .04); stroke: #4b587a; stroke-dasharray: 5 4; }
+.node text.t { fill: var(--text); font: 600 15px var(--sans); }
+.node text.s { fill: var(--muted); font: 12.5px var(--sans); }
+.node text.k { font: 600 11px var(--sans); letter-spacing: .8px; }
+.node.cpu text.k { fill: var(--cpu); } .node.gpu text.k { fill: var(--gpu); } .node.ugen text.k { fill: var(--ugen); } .node.src text.k { fill: var(--muted); }
+.node.cpu.ai text.s { fill: var(--cpu); } .node.gpu.ai text.s { fill: var(--gpu); }
+.node.active rect.box { filter: url(#glow); }
+.node.ugen.active rect.box { stroke: var(--ugen); stroke-width: 2; }
+.node.sim rect.box, .node.sim.active rect.box { stroke: #a78bfa; stroke-width: 2; stroke-dasharray: 6 4; }
+.node.idle rect.box { opacity: .5; }
+.node.idle text.t { fill: #c3cbe0; }
+.chipbox { fill: rgba(45, 212, 191, .035); stroke: var(--ugen-line); stroke-width: 1.4; stroke-dasharray: 6 5; }
+.chiptitle { fill: var(--ugen); font: 650 14px var(--sans); letter-spacing: .4px; }
+.chipsub { fill: var(--muted); font: 12px var(--sans); }
+.edge { fill: none; stroke: #33415f; stroke-width: 2; }
+.edge.on { stroke: #5eead4; stroke-opacity: .9; stroke-width: 2.4; stroke-dasharray: 7 9; animation: flow 1.1s linear infinite; }
+.edge.on.slow { animation-duration: 2.2s; }
+.edge.on.sim { stroke: #c4b5fd; }
+@keyframes flow { to { stroke-dashoffset: -32; } }
+.etext { fill: var(--muted); font: 11.5px var(--sans); }
+.node text.tag { font: 700 10.5px var(--sans); letter-spacing: .6px; }
+.node.cpu text.tag { fill: var(--cpu); } .node.gpu text.tag { fill: var(--gpu); } .node.unknown text.tag { fill: var(--muted); }
+.node text.tag.sim { fill: #c4b5fd; font-size: 12.5px; }
+
+/* workloads table */
+.tablewrap { overflow-x: auto; }
+table.w { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 8px; }
+table.w th { text-align: left; color: var(--muted); font-weight: 560; font-size: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.w td { padding: 11px 14px; border-bottom: 1px solid rgba(46, 59, 96, .55); vertical-align: middle; }
+table.w td:first-child { min-width: 230px; }
+table.w tr:last-child td { border-bottom: 0; }
+table.w td.r, table.w th.r { text-align: right; }
+.wname { font-weight: 600; font-size: 14.5px; }
+.wmodel { color: var(--muted); font-size: 12.5px; }
+.where { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 7px; font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+.where.ugen { color: var(--ugen); background: var(--ugen-bg); border: 1px solid var(--ugen-line); }
+.where.cpu { color: var(--cpu); background: var(--cpu-bg); border: 1px solid var(--cpu-line); }
+.where.gpu { color: var(--gpu); background: var(--gpu-bg); border: 1px solid var(--gpu-line); }
+.where.unknown { color: var(--muted); border: 1px dashed var(--line2); }
+.big { font-size: 16px; font-weight: 600; }
+.unit { color: var(--muted); font-size: 12px; margin-left: 3px; }
+.note { color: var(--muted); font-size: 12px; }
+.note.rate { color: #fde68a; }
+.state { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.state .dot.on { background: var(--ok); }
+.state .dot.err { background: var(--bad); }
+.state .dot.off { background: transparent; border: 1px solid var(--dim); }
+.meter { width: 120px; height: 6px; border-radius: 4px; background: rgba(255, 255, 255, .06); overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 8px; }
+.meter > i { display: block; height: 100%; background: var(--cpu); transition: width .6s ease; }
+canvas.spark { width: 120px; height: 28px; display: block; }
+.internalbox { margin-top: 4px; color: #fecaca; font-size: 12px; font-family: var(--mono); }
+
+/* bottom */
+.bottom { display: grid; grid-template-columns: 1.6fr 1fr; gap: 14px; }
+canvas#cpuchart { width: 100%; height: 190px; display: block; }
+canvas#chipchart { width: 100%; height: 150px; display: block; }
+.facts { padding: 6px 16px 14px; display: grid; gap: 8px; }
+.fact { display: flex; gap: 10px; align-items: baseline; }
+.fact .k { color: var(--muted); min-width: 150px; font-size: 12.5px; flex: none; }
+.fact .v { font-size: 13.5px; }
+.foot { color: var(--dim); font-size: 11.5px; line-height: 1.55; padding: 0 2px; }
+.warnbar { display: none; padding: 9px 14px; border-radius: 10px; border: 1px solid rgba(251, 191, 36, .5); background: rgba(251, 191, 36, .08); color: #fde68a; font-size: 13px; }
+.warnbar.show { display: block; }
+.warnbar.bad { border-color: rgba(248, 113, 113, .55); background: rgba(248, 113, 113, .09); color: #fecaca; }
+.warnbar.sim { border-color: rgba(167, 139, 250, .6); background: rgba(167, 139, 250, .10); color: #ddd6fe; }
+.simtag { color: #c4b5fd; font-weight: 700; margin-left: 5px; }
+.onchip { color: #5eead4; font-weight: 600; font-size: 13.5px; }
+
+/* no data: stop the motion, so a frozen page never looks live */
+.app.stale .edge.on { animation: none; stroke: #33415f; }
+.app.stale .node.active rect.box { filter: none; }
+.app.stale .kpis, .app.stale .panel { opacity: .45; }
+.app.stale .state .dot.on { background: var(--dim); }
+
+@media (max-width: 1450px) {       /* the diagram scales down with the window: keep its text readable */
+  .node text.t { font-size: 17px; } .node text.s { font-size: 14.5px; } .node text.k { font-size: 12.5px; }
+  .chipsub { font-size: 14px; } .chiptitle { font-size: 16px; } .etext { font-size: 13.5px; }
+}
+@media (max-width: 1250px) {
+  .kpis { grid-template-columns: 1fr 1fr; }
+  .bottom { grid-template-columns: 1fr; }
+  .app { padding: 14px 16px 18px; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="top">
+    <div class="brand">
+      <div class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2.5"/><path d="M9 1.8v3.2M15 1.8v3.2M9 19v3.2M15 19v3.2M1.8 9h3.2M1.8 15h3.2M19 9h3.2M19 15h3.2"/><rect x="9" y="9" width="6" height="6" rx="1" fill="#2dd4bf" stroke="none"/></svg></div>
+      <div style="min-width:0">
+        <h1 data-i="title">Where SayGuard's work runs</h1>
+        <div class="sub" id="subtitle"></div>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <span class="pill" id="modepill"></span>
+    <span class="pill sim" id="simpill"></span>
+    <span class="pill" id="livepill"><span class="dot" id="livedot"></span><b id="clock">--:--:--</b></span>
+    <div class="seg" id="lang"><button data-l="en">EN</button><button data-l="zh">中文</button></div>
+  </div>
+
+  <div class="warnbar bad" id="stalebar"></div>
+  <div class="warnbar" id="warn"></div>
+  <div class="warnbar sim" id="simbar"></div>
+
+  <div class="kpis">
+    <div class="kpi ugen">
+      <div class="label"><span data-i="k1">AI inference on the UGen300</span></div>
+      <div class="value num" id="k1v">–</div>
+      <div class="foot" id="k1f"></div>
+    </div>
+    <div class="kpi ugen">
+      <div class="label"><span id="k2l">AI compute needed</span></div>
+      <div class="value num" id="k2v">–</div>
+      <div class="foot" id="k2f"></div>
+    </div>
+    <div class="kpi cpu">
+      <div class="label"><span data-i="k3">Laptop CPU in use (5 s average)</span></div>
+      <div class="value num" id="k3v">–</div>
+      <div class="bar" id="k3bar"></div>
+      <div class="foot" id="k3f"></div>
+    </div>
+    <div class="kpi mem">
+      <div class="label"><span data-i="k4">Laptop memory</span></div>
+      <div class="value num" id="k4v">–</div>
+      <div class="bar" id="k4bar"></div>
+      <div class="foot" id="k4f"></div>
+    </div>
+  </div>
+
+  <section class="panel flow">
+    <header>
+      <h2 data-i="flow">Data flow</h2><span class="hint" data-i="flowhint">Live: a moving line means data is flowing now</span>
+      <div class="legend">
+        <span><i style="background:var(--ugen)"></i><b data-i="lg_ugen">UGen300 (Hailo-10H)</b></span>
+        <span><i style="background:var(--cpu)"></i><span data-i="lg_cpu">Laptop CPU</span></span>
+        <span><i style="background:var(--gpu)"></i><span data-i="lg_gpu">Laptop GPU</span></span>
+      </div>
+    </header>
+    <svg viewBox="0 0 1600 330" id="flowsvg" aria-label="data flow">
+      <defs>
+        <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4b5b82"/></marker>
+      </defs>
+      <!-- chip container -->
+      <rect class="chipbox" x="560" y="14" width="500" height="302" rx="16"/>
+      <text class="chiptitle" x="580" y="40">UGen300 · Hailo-10H</text>
+      <text class="chipsub" x="580" y="58" id="chipsub"></text>
+      <text class="chipsub" x="580" y="307" id="chipsub2"></text>
+
+      <!-- edges -->
+      <path class="edge" id="e_cam_dec" d="M210 92 H262" marker-end="url(#arr)"/>
+      <path class="edge" id="e_dec_det" d="M478 92 H590" marker-end="url(#arr)"/>
+      <path class="edge" id="e_det_post" d="M810 92 C 900 92, 1000 92, 1112 92" marker-end="url(#arr)"/>
+      <path class="edge" id="e_det_ver" d="M700 122 V 140" marker-end="url(#arr)"/>
+      <path class="edge" id="e_ver_post" d="M810 160 C 950 160, 1010 120, 1112 108" marker-end="url(#arr)"/>
+      <path class="edge" id="e_post_dash" d="M1338 92 H1392" marker-end="url(#arr)"/>
+      <path class="edge" id="e_mic_aud" d="M210 262 H262" marker-end="url(#arr)"/>
+      <path class="edge" id="e_aud_asr" d="M478 262 H590" marker-end="url(#arr)"/>
+      <path class="edge" id="e_asr_llm" d="M810 262 H 838" marker-end="url(#arr)"/>
+      <path class="edge" id="e_llm_dash" d="M1048 262 C 1200 262, 1300 200, 1400 130" marker-end="url(#arr)"/>
+      <text class="etext" x="1100" y="236" data-i="e_rule">new rule</text>
+      <text class="etext" x="822" y="152" data-i="e_alert">alerts</text>
+
+      <!-- nodes: built by script from the live data -->
+      <g id="nodes"></g>
+    </svg>
+  </section>
+
+  <section class="panel">
+    <header><h2 data-i="wl">Workloads</h2><span class="hint" id="wlhint"></span></header>
+    <div class="tablewrap">
+    <table class="w">
+      <thead><tr>
+        <th data-i="c_work">Workload</th><th data-i="c_where">Runs on</th>
+        <th class="r" data-i="c_op">Compute per operation</th><th class="r" data-i="c_need">Work per job</th>
+        <th class="r" data-i="c_mem">Memory</th><th data-i="c_host">Laptop CPU (5 s average)</th><th data-i="c_state">Now</th>
+      </tr></thead>
+      <tbody id="wrows"></tbody>
+    </table>
+    </div>
+  </section>
+
+  <div class="bottom">
+    <section class="panel">
+      <header><h2 data-i="cpuh">Laptop CPU, last 2 minutes</h2><span class="hint" data-i="cpuhint">busy cores by task, measured each second</span>
+        <div class="legend" id="cpulegend"></div></header>
+      <div style="padding:8px 14px 12px"><canvas id="cpuchart"></canvas></div>
+      <header id="chiphead" style="display:none"><h2 data-i="chiph">UGen300 busy share, last 2 minutes</h2><span class="hint" data-i="chiphint">share of time a SayGuard job was on the chip, 5 s average</span>
+        <div class="legend" id="chiplegend"></div></header>
+      <div id="chipbody" style="display:none;padding:8px 14px 12px"><canvas id="chipchart"></canvas></div>
+    </section>
+    <section class="panel">
+      <header><h2 data-i="facts">Hardware and evidence</h2></header>
+      <div class="facts" id="facts"></div>
+    </section>
+  </div>
+
+  <div class="foot" id="foot"></div>
+</div>
+
+<script>
+"use strict";
+const I18N = {
+  en: {
+    title: "Where SayGuard's work runs", k1: "AI inference on the UGen300",
+    k3: "Laptop CPU in use (5 s average)", k4: "Laptop memory", flow: "Data flow", flowhint: "Live: a moving line means data is flowing now", flowhint_replay: "Replay: a moving line means data was flowing when this was recorded",
+    flowhint_sim: "Replay: a moving line means data was flowing when this was recorded; purple lines and boxes are simulated",
+    lg_ugen: "UGen300 (Hailo-10H)", lg_cpu: "Laptop CPU", lg_gpu: "Laptop GPU", e_rule: "new rule", e_alert: "alerts",
+    wl: "Workloads", c_work: "Workload", c_where: "Runs on", c_op: "Compute per operation", c_need: "Work per job",
+    c_mem: "Memory", c_host: "Laptop CPU (5 s average)", c_state: "Now", cpuh: "Laptop CPU, last 2 minutes",
+    cpuhint: "busy cores by task, measured each second", facts: "Hardware and evidence",
+    chiph: "UGen300 busy share, last 2 minutes", chiphint: "share of time a SayGuard job was on the chip, 5 s average", chip_any: "Any job (total)",
+    live: "LIVE", stale: "NO DATA", replay: "REPLAY (recorded, not live)", public: "Public view",
+    internal: "INTERNAL: chip numbers shown", rate: "Configured frame rate shown",
+    replay_internal: "REPLAY · INTERNAL: chip numbers shown", replay_rate: "REPLAY · configured frame rate shown",
+    ugen: "UGen300", cpu: "Laptop CPU", gpu: "Laptop GPU", cpugpu: "Laptop CPU + GPU", unknown: "Not reported",
+    active: "Running", idle: "Idle", waiting: "Waiting", error: "Error", off: "Off", open: "Open, not drawing",
+    not_on_chip: "NOT ON UGEN300", place_unknown: "PLACEMENT NOT REPORTED",
+    sim_pill: "ILLUSTRATION: some activity simulated", sim_tag: "SIMULATED", sim_state: "(simulated)", onchip: "Inference on the chip",
+    sim_bar: (names, at, n) => `Illustration: “Running” for ${names} and the purple moving lines are simulated; no data was sent to ${n > 1 ? "these models" : "this model"}. All other states and the laptop's numbers were recorded on laptop 2${at ? " at " + at : ""}.`,
+    of: "of", cores: "cores", models: "models", none: "none", na: "n/a", starting: "Starting…",
+    sg: "SayGuard", dash: "Dashboard (Edge)", sys: "Rest of Windows", free: "free",
+    adminNote: "The monitor is not running as administrator: SayGuard (a Windows service) cannot be split by task, or may not be found.",
+    noSg: "SayGuard is not running on this laptop.", noState: "SayGuard's status page does not answer.",
+    slowState: (a) => `SayGuard's status page answers slowly: model status from ${a.toFixed(0)} s ago.`,
+    monErr: (e) => `Monitor error: ${e}. Showing the last good reading.`,
+    noData: (t) => `No data from laptop 2 since ${t}. The numbers below are frozen.`,
+    sub: (m) => `Laptop 2 · ${m.cpu || "CPU"} · ${m.logical} threads · ${fmtGB(m.ram)} RAM` + (m.gpus && m.gpus.length ? ` · ${m.gpus.join(" + ")}` : ""),
+    k1v: (n, t) => `${n}<small>of ${t} ${t === 1 ? "model" : "models"}</small>`,
+    k1f: (libs, rt) => libs == null ? "AI runtimes in SayGuard's process: unknown (needs administrator)" :
+      (libs.length ? `AI runtimes in SayGuard's process: ${libs.join(", ")}` :
+        "SayGuard's process loads no PyTorch, ONNX Runtime, CUDA or OpenVINO (8 AI runtimes checked)" + (rt ? " · HailoRT, the UGen300's runtime, is loaded" : "")),
+    k1unk: (n) => ` · ${n} not reported yet`, k1bad: (n) => `${n} not usable now · `,
+    libs_none: "none of the 8 checked (PyTorch, ONNX Runtime, CUDA, OpenVINO, DirectML, TensorFlow, CTranslate2, llama.cpp)",
+    k2: "AI compute needed",
+    k3f: "SayGuard", k3d: "Dashboard", k3r: "rest", k3n: (n) => `of ${n} threads`, k3u: (n) => `(cores, of ${n} threads)`,
+    k4f: (w) => `+ ${w} of model files in the UGen300's own memory`,
+    f_cpu: "Laptop CPU", f_gpu: "Laptop GPU", f_chip: "AI accelerator", f_libs: "AI libraries in SayGuard", f_dash: "Dashboard GPU", f_threads: "SayGuard threads", f_mon: "This monitor", f_sggpu: "SayGuard on the GPU",
+    sggpu: (d, v) => `3D/compute ${d.toFixed(1)}% · video decode ${v.toFixed(1)}%` + (v < 0.5 ? " → video is decoded on the CPU" : ""),
+    dashgpu: "3D engine, busiest",
+    peak: (g, m, tg, tm) => tg ? `theoretical FP32 peak ≈ ${(g / 1000).toFixed(2)}–${(tg / 1000).toFixed(2)} TFLOP/s (${m.cores} cores × 32 × ${(m.base_mhz / 1000).toFixed(1)} GHz base to ${(tm / 1000).toFixed(1)} GHz turbo)` :
+      `theoretical FP32 peak ≈ ${(g / 1000).toFixed(2)} TFLOP/s at the ${(m.base_mhz / 1000).toFixed(1)} GHz base clock (${m.cores} cores × ${(m.base_mhz / 1000).toFixed(1)} GHz × 32)`,
+    monprio: "below-normal priority",
+    rate_line: (v) => `at the configured rate: ${v}`,
+    footer: "Laptop numbers are measured live from Windows (the same counters Task Manager uses). AI compute comes from each model's published cost per operation (FLOPs = 2 × multiply-adds); the speech and language figures per job are estimates. Model memory is the model file's size.",
+    foot_pub: "Nothing on this page is measured on the UGen300 itself.",
+    foot_chip: "The UGen300 busy share is measured inside SayGuard: the time each of its jobs was on the chip, USB transfers included. The neural-core, chip CPU and chip memory figures are the chip's own, from HailoRT, read without pausing SayGuard.",
+    chip_busy: (p) => `busy with SayGuard's jobs ${p}% (last 5 s)`, busy_row: (p) => `chip busy ${p}% (last 5 s)`,
+    chip_pill: " + UGen300 busy share", f_busy: "UGen300 busy share",
+    busy_def: (p) => `${p}% of the last 5 s at least one AI job was on the chip (measured inside SayGuard)`,
+    perf_sub: (p, c) => `neural core ${p}% · chip CPU ${c}% (the chip's own reading)`, f_perf: "UGen300's own reading (HailoRT)",
+    perf_line: (n, c, u, t, ms, ev) => `neural-network core ${n}% · chip CPU ${c}% · chip memory ${u} / ${t} GB · a ${ms} ms reading every ${ev} s`,
+    perf_wait: "starting…", perf_none: "not available",
+    foot_rate: "The configured-rate figures are cost per frame × the configured cameras and frame rate: what the work needs, not a measurement. Nothing is measured on the UGen300 itself.",
+    foot_int: "INTERNAL: the red lines are measured on the chip and are not for outsiders.",
+  },
+  zh: {
+    title: "SayGuard 的工作跑在哪裡", k1: "在 UGen300 上跑的 AI 模型",
+    k3: "筆電 CPU 使用量（5 秒平均）", k4: "筆電記憶體", flow: "資料流向", flowhint: "即時：線在流動代表現在有資料經過", flowhint_replay: "重播：線在流動代表錄下時有資料經過",
+    flowhint_sim: "重播：線在流動代表錄下時有資料經過；紫色的線和方塊是模擬的",
+    lg_ugen: "UGen300（Hailo-10H）", lg_cpu: "筆電 CPU", lg_gpu: "筆電 GPU", e_rule: "新規則", e_alert: "警報",
+    wl: "工作項目", c_work: "工作", c_where: "跑在", c_op: "每次運算量", c_need: "每項工作的運算量",
+    c_mem: "記憶體", c_host: "筆電 CPU（5 秒平均）", c_state: "狀態", cpuh: "筆電 CPU（最近 2 分鐘）",
+    cpuhint: "各項工作佔用的核心數，每秒實測", facts: "硬體與證據",
+    chiph: "UGen300 忙碌比例（最近 2 分鐘）", chiphint: "晶片上有 SayGuard 工作的時間比例，5 秒平均", chip_any: "至少一項工作（合計）",
+    live: "即時", stale: "沒有資料", replay: "重播（先前錄下的監控資料，非即時）", public: "公開檢視",
+    internal: "內部：顯示晶片數字", rate: "顯示設定的每秒張數",
+    replay_internal: "重播 · 內部：顯示晶片數字", replay_rate: "重播 · 顯示設定的每秒張數",
+    ugen: "UGen300", cpu: "筆電 CPU", gpu: "筆電 GPU", cpugpu: "筆電 CPU + GPU", unknown: "未回報",
+    active: "執行中", idle: "閒置", waiting: "等待中", error: "錯誤", off: "關閉", open: "頁面開著，沒在畫",
+    not_on_chip: "不在 UGEN300", place_unknown: "位置未回報",
+    sim_pill: "示意：部分狀態是模擬的", sim_tag: "模擬", sim_state: "（模擬）", onchip: "推論在晶片上",
+    sim_bar: (names, at, n) => `示意圖：${names} 的「執行中」和紫色的流動線是模擬的，沒有真的送資料給${n > 1 ? "這些" : "這個"}模型。其他狀態和筆電的數字是筆電 2 ${at ? "在 " + at + " " : ""}錄下的實測資料。`,
+    of: "／", cores: "核心", models: "個模型", none: "無", na: "無資料", starting: "啟動中…",
+    sg: "SayGuard", dash: "儀表板（Edge）", sys: "Windows 其他", free: "空閒",
+    adminNote: "監控程式不是以系統管理員身分執行：SayGuard（Windows 服務）的 CPU 無法依工作拆開，也可能找不到它。",
+    noSg: "這台筆電上沒有在跑 SayGuard。", noState: "SayGuard 的狀態頁沒有回應。",
+    slowState: (a) => `SayGuard 的狀態頁回應較慢：模型狀態是 ${a.toFixed(0)} 秒前的。`,
+    monErr: (e) => `監控程式錯誤：${e}。畫面維持最後一筆正常資料。`,
+    noData: (t) => `自 ${t} 起沒有收到筆電 2 的資料，下面的數字已停止更新。`,
+    sub: (m) => `筆電 2 · ${m.cpu || "CPU"} · ${m.logical} 個執行緒 · ${fmtGB(m.ram)} 記憶體` + (m.gpus && m.gpus.length ? ` · ${m.gpus.join(" + ")}` : ""),
+    k1v: (n, t) => `${n}<small>／${t} 個模型</small>`,
+    k1f: (libs, rt) => libs == null ? "SayGuard 處理程序裡的 AI 執行環境：未知（需要系統管理員權限）" :
+      (libs.length ? `SayGuard 處理程序裡有 AI 執行環境：${libs.join("、")}` :
+        "SayGuard 處理程序沒有載入 PyTorch、ONNX Runtime、CUDA 或 OpenVINO（共檢查 8 種 AI 執行環境）" + (rt ? " · 有載入 UGen300 的執行環境 HailoRT" : "")),
+    k1unk: (n) => ` · ${n} 個尚未回報`, k1bad: (n) => `${n} 個目前無法使用 · `,
+    libs_none: "檢查的 8 種都沒有（PyTorch、ONNX Runtime、CUDA、OpenVINO、DirectML、TensorFlow、CTranslate2、llama.cpp）",
+    k2: "需要的 AI 運算",
+    k3f: "SayGuard", k3d: "儀表板", k3r: "其他", k3n: (n) => `共 ${n} 個執行緒`, k3u: (n) => `（單位：核心，共 ${n} 個執行緒）`,
+    k4f: (w) => `另有 ${w} 模型檔放在 UGen300 自己的記憶體`,
+    f_cpu: "筆電 CPU", f_gpu: "筆電 GPU", f_chip: "AI 加速器", f_libs: "SayGuard 裡的 AI 函式庫", f_dash: "儀表板的 GPU", f_threads: "SayGuard 執行緒", f_mon: "這個監控程式本身", f_sggpu: "SayGuard 用的 GPU",
+    sggpu: (d, v) => `3D／運算 ${d.toFixed(1)}% · 影片解碼 ${v.toFixed(1)}%` + (v < 0.5 ? " → 影片是在 CPU 上解碼" : ""),
+    dashgpu: "3D 引擎使用率（最忙的引擎）",
+    peak: (g, m, tg, tm) => tg ? `FP32 理論峰值約 ${(g / 1000).toFixed(2)}–${(tg / 1000).toFixed(2)} TFLOP/s（${m.cores} 核 × 32 × ${(m.base_mhz / 1000).toFixed(1)} GHz 基礎時脈～${(tm / 1000).toFixed(1)} GHz 最高時脈）` :
+      `FP32 理論峰值約 ${(g / 1000).toFixed(2)} TFLOP/s，以 ${(m.base_mhz / 1000).toFixed(1)} GHz 基礎時脈計（${m.cores} 核 × ${(m.base_mhz / 1000).toFixed(1)} GHz × 32）`,
+    monprio: "低於一般的優先順序",
+    rate_line: (v) => `依設定的每秒張數：${v}`,
+    footer: "筆電的數字是從 Windows 即時量的（跟工作管理員同一組計數器）。AI 運算量取自每個模型公開的單次運算量（FLOPs＝2 × 乘加次數）；語音和語言模型的每項工作量是估算。模型記憶體是模型檔的大小。",
+    foot_pub: "這一頁沒有任何數字是在 UGen300 上量的。",
+    foot_chip: "UGen300 忙碌比例是在 SayGuard 裡量的：每項工作在晶片上處理的時間，含 USB 收送。神經網路核心、晶片 CPU 和晶片記憶體是晶片自己透過 HailoRT 回報的數字，讀的時候不會讓 SayGuard 停下來。",
+    chip_busy: (p) => `SayGuard 工作佔用 ${p}%（近 5 秒）`, busy_row: (p) => `晶片忙碌 ${p}%（近 5 秒）`,
+    chip_pill: "＋UGen300 忙碌比例", f_busy: "UGen300 忙碌比例",
+    busy_def: (p) => `近 5 秒有 ${p}% 的時間至少有一項 AI 工作在晶片上（在 SayGuard 裡量）`,
+    perf_sub: (p, c) => `神經網路核心 ${p}% · 晶片 CPU ${c}%（晶片自己回報）`, f_perf: "UGen300 自己回報（HailoRT）",
+    perf_line: (n, c, u, t, ms, ev) => `神經網路核心 ${n}% · 晶片 CPU ${c}% · 晶片記憶體 ${u} / ${t} GB · 每 ${ev} 秒取樣 ${ms} 毫秒`,
+    perf_wait: "啟動中…", perf_none: "讀不到",
+    foot_rate: "依設定的數字＝每張運算量 × 設定的攝影機數與每秒張數：是工作需要的量，不是量測值。沒有任何數字是在 UGen300 上量的。",
+    foot_int: "內部檢視：紅字是在晶片上量的，不可給外人看。",
+  },
+};
+let lang = (new URLSearchParams(location.search).get("lang") || localStorage.getItem("ugmon.lang") || "en");
+if (!I18N[lang]) lang = "en";
+const T = (k) => (I18N[lang] && I18N[lang][k] !== undefined ? I18N[lang][k] : I18N.en[k]);
+const L = (o) => (o == null ? "" : typeof o === "string" ? o : (o[lang] || o.en || ""));
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function fmtGB(b) { return b == null || isNaN(b) ? "–" : (b / 2 ** 30).toFixed(1) + " GB"; }
+function fmtMB(mb) { return mb == null || isNaN(mb) ? "–" : mb >= 1024 ? (mb / 1024).toFixed(2) + " GB" : mb.toFixed(mb < 10 ? 1 : 0) + " MB"; }
+const fmtB = (b) => (b == null || isNaN(b) ? "–" : fmtMB(b / 2 ** 20));
+function fmtFlops(g) {
+  if (g == null) return "–";
+  if (g >= 1000) return `${(g / 1000).toFixed(g >= 10000 ? 1 : 2)}<span class="unit">TFLOP/s</span>`;
+  return `${g.toFixed(g >= 100 ? 0 : 1)}<span class="unit">GFLOP/s</span>`;
+}
+function fmtOp(g) {
+  if (g == null) return "–";
+  if (g >= 1000) return `${(g / 1000).toFixed(2)}<span class="unit">TFLOP</span>`;
+  return `${g >= 100 ? g.toFixed(0) : g.toFixed(1)}<span class="unit">GFLOP</span>`;
+}
+const fmtFlopsText = (g) => fmtFlops(g).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+const cores = (c) => (c == null ? "–" : c > 0 && c < 0.005 ? "<0.01" : c.toFixed(2));   // tiny is not zero
+const mean = (a) => { const v = a.filter((x) => x != null); return v.length ? v.reduce((p, q) => p + q, 0) / v.length : null; };
+
+function applyLang() {
+  document.documentElement.lang = lang === "zh" ? "zh-Hant" : "en";
+  document.querySelectorAll("[data-i]").forEach((el) => { el.textContent = T(el.dataset.i); });
+  document.querySelectorAll("#lang button").forEach((b) => b.classList.toggle("on", b.dataset.l === lang));
+  nodesKey = "";
+  if (last) render(last); else buildNodes(null);
+  tick();
+}
+document.querySelectorAll("#lang button").forEach((b) => b.addEventListener("click", () => {
+  lang = b.dataset.l; localStorage.setItem("ugmon.lang", lang); applyLang();
+}));
+
+/* flow nodes: the camera counts and each AI model's place come from the live data */
+const NODES = [
+  { id: "n_cam", cls: "src", x: 20, y: 52, w: 190, h: 80, k: { en: "SOURCE", zh: "來源" },
+    t: (s) => { const n = s && s.sources && s.sources.n; return n ? { en: `${n} cameras`, zh: `${n} 支攝影機` } : { en: "Cameras", zh: "攝影機" }; },
+    s: (s) => { const c = s && s.sources; return c && c.rtsp != null && c.file != null ?
+      (c.file ? { en: `${c.rtsp} RTSP + ${c.file} video files`, zh: `${c.rtsp} 路 RTSP + ${c.file} 個影片檔` } : { en: `${c.rtsp} RTSP streams`, zh: `${c.rtsp} 路 RTSP` }) :
+      { en: "live video streams", zh: "即時影像串流" }; } },
+  { id: "n_dec", cls: "cpu", x: 262, y: 52, w: 216, h: 80, k: { en: "LAPTOP CPU", zh: "筆電 CPU" }, t: { en: "Decode & resize", zh: "解碼、縮放" }, s: { en: "FFmpeg · OpenCV", zh: "FFmpeg · OpenCV" }, wl: "video" },
+  { id: "n_det", ai: true, x: 590, y: 66, w: 220, h: 56, t: { en: "Object detection", zh: "物件偵測" }, s: { en: "YOLOv8s", zh: "YOLOv8s" }, wl: "detect" },
+  { id: "n_ver", ai: true, x: 590, y: 140, w: 220, h: 56, t: { en: "Hard-hat double-check", zh: "安全帽複核" }, s: { en: "CLIP ViT-B/32", zh: "CLIP ViT-B/32" }, wl: "verify" },
+  { id: "n_asr", ai: true, x: 590, y: 234, w: 220, h: 56, t: { en: "Speech recognition", zh: "語音辨識" },
+    // the model SayGuard runs (asr.backend): SenseVoice-Small on hailo_sensevoice (lead 12/5), else Whisper-Small
+    s: (s) => { const w = s && (s.workloads || []).find((x) => x.key === "asr"); const m = w && w.model ? (w.model.en || "") : "";
+      return /sensevoice/i.test(m) ? { en: "SenseVoice-Small", zh: "SenseVoice-Small" } : { en: "Whisper-Small", zh: "Whisper-Small" }; },
+    wl: "asr" },
+  { id: "n_llm", ai: true, x: 838, y: 234, w: 210, h: 56, t: { en: "Language model", zh: "語言模型" }, s: { en: "Qwen2.5-1.5B", zh: "Qwen2.5-1.5B" }, wl: "llm" },
+  { id: "n_post", cls: "cpu", x: 1112, y: 52, w: 226, h: 80, k: { en: "LAPTOP CPU", zh: "筆電 CPU" }, t: { en: "Rules, blur, drawing", zh: "規則、模糊、畫框" }, s: { en: "tracking · JPEG stream", zh: "追蹤 · JPEG 串流" }, wl: "imgproc" },
+  { id: "n_dash", cls: "gpu", x: 1392, y: 52, w: 188, h: 80, k: { en: "LAPTOP CPU + GPU", zh: "筆電 CPU + GPU" }, t: { en: "Dashboard", zh: "儀表板" },
+    s: (s) => { const n = s && s.sources && s.sources.n; return n ? { en: `Edge · ${n} live tiles`, zh: `Edge · ${n} 格即時畫面` } : { en: "Edge", zh: "Edge" }; }, wl: "dashboard" },
+  { id: "n_mic", cls: "src", x: 20, y: 222, w: 190, h: 80, k: { en: "SOURCE", zh: "來源" }, t: { en: "Microphone", zh: "麥克風" }, s: { en: "hold to talk (browser)", zh: "按住說話（瀏覽器）" } },
+  { id: "n_aud", cls: "cpu", x: 262, y: 222, w: 216, h: 80, k: { en: "LAPTOP CPU", zh: "筆電 CPU" }, t: { en: "Audio convert", zh: "音訊轉檔" }, s: { en: "ffmpeg → 16 kHz", zh: "ffmpeg → 16 kHz" }, wl: "asr_host" },
+];
+let nodesKey = "";
+function nodeWhere(n, s) {
+  if (!n.ai) return n.cls;
+  const w = s && (s.workloads || []).find((x) => x.key === n.wl);
+  return w ? (w.where === "cpugpu" ? "gpu" : w.where) : "unknown";
+}
+function buildNodes(s) {
+  const simKeys = (s && s.sim && s.sim.keys) || [];
+  const key = lang + "|" + JSON.stringify(s && s.sources) + "|" + simKeys.join(",") + "|" + NODES.map((n) => nodeWhere(n, s)).join(",");
+  if (key === nodesKey && $("n_cam")) return;
+  nodesKey = key;
+  const g = $("nodes"); g.innerHTML = "";
+  for (const n of NODES) {
+    const where = nodeWhere(n, s);
+    const el = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    el.setAttribute("class", `node ${where}` + (n.ai ? " ai" : "") + (n.ai && simKeys.includes(n.wl) ? " sim" : "")); el.id = n.id;
+    const pick = (v) => L(typeof v === "function" ? v(s) : v);
+    const k = n.k ? pick(n.k) : "", t = pick(n.t);
+    let sub = pick(n.s);
+    const off = n.ai && where !== "ugen";      // an AI model not reported on the chip: say so on the node itself
+    if (off) sub += " · " + T(where === "unknown" ? "unknown" : where);
+    const compact = !n.k;
+    const ty = compact ? n.y + 24 : n.y + 45, sy = compact ? n.y + 43 : n.y + 64;
+    el.innerHTML = `<rect class="box" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="11"/>` +
+      (k ? `<text class="k" x="${n.x + 14}" y="${n.y + 21}">${esc(k)}</text>` : "") +
+      `<text class="t" x="${n.x + 14}" y="${ty}">${esc(t)}</text><text class="s" x="${n.x + 14}" y="${sy}">${esc(sub)}</text>` +
+      (off ? `<text class="tag" x="${n.x + n.w - 4}" y="${n.y + n.h + 13}" text-anchor="end">${esc(T(where === "unknown" ? "place_unknown" : "not_on_chip") + (simKeys.includes(n.wl) ? " · " + T("sim_tag") : ""))}</text>` :
+        n.ai && simKeys.includes(n.wl) ? `<text class="tag sim" x="${n.x + n.w - 4}" y="${n.y + n.h + 13}" text-anchor="end">${esc(T("sim_tag"))}</text>` : "");
+    g.appendChild(el);
+  }
+}
+
+/* history for the CPU chart, the 5 s averages and the sparklines */
+const HIST = 120;
+const hist = [];             // {t, g: {key: cores}, pct, sg, dash}
+const spark = {};            // workload key -> [values]
+function pushHist(s) {
+  const g = {};
+  const sg = s.sayguard || {};
+  if (sg.groups) for (const [k, v] of Object.entries(sg.groups)) g["sg_" + k] = v.cores;
+  else if (sg.cores != null) g["sg_all"] = sg.cores;
+  if (s.dashboard && s.dashboard.cores != null) g.dash = s.dashboard.cores;
+  const sys = s.system || {};
+  if (sys.cpu_pct != null && s.machine && s.machine.logical) {
+    const total = sys.cpu_pct / 100 * s.machine.logical;
+    const known = Object.values(g).reduce((a, b) => a + (b || 0), 0);
+    g.rest = Math.max(0, total - known);
+  }
+  hist.push({ t: s.t, g, pct: sys.cpu_pct, sg: sg.cores, dash: s.dashboard ? s.dashboard.cores : null, chip: chipBusy(s) });
+  while (hist.length > HIST) hist.shift();
+  for (const w of s.workloads || []) {
+    const a = (spark[w.key] = spark[w.key] || []);
+    a.push(w.spark == null ? null : w.spark);
+    while (a.length > 60) a.shift();
+  }
+}
+const recent = (f, n = 5) => mean(hist.slice(-n).map(f));
+const SERIES = [
+  ["sg_decode", "--c-decode", { en: "Video decoding", zh: "影片解碼" }],
+  ["sg_opencv", "--c-opencv", { en: "Image processing (OpenCV)", zh: "影像處理（OpenCV）" }],
+  ["sg_python", "--c-python", { en: "SayGuard pipeline + HailoRT", zh: "SayGuard 管線 + HailoRT" }],
+  ["sg_main", "--c-main", { en: "Web server", zh: "網頁伺服器" }],
+  ["sg_blas", "--c-blas", { en: "Math library", zh: "數學函式庫" }],
+  ["sg_other", "--c-other", { en: "SayGuard other", zh: "SayGuard 其他" }],
+  ["sg_all", "--c-python", { en: "SayGuard (total)", zh: "SayGuard（合計）" }],
+  ["dash", "--c-dash", { en: "Dashboard (Edge)", zh: "儀表板（Edge）" }],
+  ["rest", "--c-rest", { en: "Rest of Windows", zh: "Windows 其他" }],
+];
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function drawCpu(s) {
+  const c = $("cpuchart"), dpr = window.devicePixelRatio || 1;
+  const W = c.clientWidth, H = c.clientHeight;
+  c.width = W * dpr; c.height = H * dpr;
+  const x = c.getContext("2d"); x.scale(dpr, dpr); x.clearRect(0, 0, W, H);
+  const maxC = s.machine && s.machine.logical ? s.machine.logical : 12;
+  const padL = 34, padT = 10, padB = 16, ch = H - padB, cw = W - padL - 6;
+  x.strokeStyle = "rgba(255,255,255,.06)"; x.fillStyle = css("--dim"); x.font = "11px " + css("--mono");
+  for (let i = 0; i <= 4; i++) {
+    const y = ch - (ch - padT) * i / 4; x.beginPath(); x.moveTo(padL, y); x.lineTo(W - 6, y); x.stroke();
+    x.fillText(String(Math.round(maxC * i / 4)), 4, y + 4);
+  }
+  const used = SERIES.filter(([k]) => hist.some((h) => h.g[k] != null));
+  const n = hist.length;
+  $("cpulegend").innerHTML = used.map(([k, col, lab]) => `<span><i style="background:var(${col})"></i>${esc(L(lab))}</span>`).join("");
+  if (n < 2) return;
+  const X = (i) => padL + cw * (HIST - n + i) / (HIST - 1);
+  const base = new Array(n).fill(0);
+  for (const [k, col] of used) {
+    const top = hist.map((h, i) => base[i] + (h.g[k] || 0));
+    x.beginPath();
+    for (let i = 0; i < n; i++) { const y = ch - (ch - padT) * Math.min(top[i], maxC) / maxC; i ? x.lineTo(X(i), y) : x.moveTo(X(i), y); }
+    for (let i = n - 1; i >= 0; i--) x.lineTo(X(i), ch - (ch - padT) * Math.min(base[i], maxC) / maxC);
+    x.closePath(); x.fillStyle = css(col); x.globalAlpha = k === "rest" ? .35 : .78; x.fill(); x.globalAlpha = 1;
+    for (let i = 0; i < n; i++) base[i] = top[i];
+  }
+}
+/* the UGen300's busy share over the last 2 minutes (only with --show-chip or --internal: chip_busy is in the snapshot
+   only then).  The monitor reads /api/compute every 5 s, so the line holds each 5 s average until the next reading. */
+const CHIP_SERIES = [
+  ["detector", "#2dd4bf", { en: "Object detection", zh: "物件偵測" }],
+  ["verifier", "#60a5fa", { en: "Hard-hat check", zh: "安全帽複核" }],
+  ["asr", "#a3e635", { en: "Speech recognition", zh: "語音辨識" }],
+  ["llm", "#f472b6", { en: "Language model", zh: "語言模型" }],
+];
+function runsOf(vals) {      // [start, end] index pairs of the stretches without a gap
+  const out = []; let a = -1;
+  vals.forEach((v, i) => { if (v != null && a < 0) a = i; if ((v == null || i === vals.length - 1) && a >= 0) { out.push([a, v == null ? i - 1 : i]); a = -1; } });
+  return out;
+}
+function drawChip(s) {
+  const show = !!s.chip_shown;
+  $("chiphead").style.display = show ? "" : "none";
+  $("chipbody").style.display = show ? "" : "none";
+  if (!show) return;
+  const c = $("chipchart"), dpr = window.devicePixelRatio || 1;
+  const W = c.clientWidth, H = c.clientHeight;
+  c.width = W * dpr; c.height = H * dpr;
+  const x = c.getContext("2d"); x.scale(dpr, dpr); x.clearRect(0, 0, W, H);
+  const padL = 34, padT = 10, padB = 16, ch = H - padB, cw = W - padL - 6;
+  x.strokeStyle = "rgba(255,255,255,.06)"; x.fillStyle = css("--dim"); x.font = "11px " + css("--mono");
+  for (let i = 0; i <= 4; i++) {
+    const y = ch - (ch - padT) * i / 4; x.beginPath(); x.moveTo(padL, y); x.lineTo(W - 6, y); x.stroke();
+    x.fillText(25 * i + "%", 0, y + 4);
+  }
+  const by = (h, k) => (h.chip && h.chip.by_user && h.chip.by_user[k] != null ? h.chip.by_user[k] : null);
+  const used = CHIP_SERIES.filter(([k]) => hist.some((h) => by(h, k) != null));
+  $("chiplegend").innerHTML = [`<span><i style="background:${css("--ugen-line")}"></i>${esc(T("chip_any"))}</span>`]
+    .concat(used.map(([, col, lab]) => `<span><i style="background:${col}"></i>${esc(L(lab))}</span>`)).join("");
+  const n = hist.length;
+  if (n < 2) return;
+  const X = (i) => padL + cw * (HIST - n + i) / (HIST - 1);
+  const Y = (v) => ch - (ch - padT) * Math.min(Math.max(v, 0), 1);
+  const any = hist.map((h) => (h.chip && h.chip.any != null ? h.chip.any : null));
+  for (const [a, b] of runsOf(any)) {          // the total: a filled area
+    x.beginPath(); x.moveTo(X(a), ch);
+    for (let i = a; i <= b; i++) x.lineTo(X(i), Y(any[i]));
+    x.lineTo(X(b), ch); x.closePath();
+    x.fillStyle = "rgba(45, 212, 191, .16)"; x.fill();
+    x.beginPath(); for (let i = a; i <= b; i++) i === a ? x.moveTo(X(i), Y(any[i])) : x.lineTo(X(i), Y(any[i]));
+    x.strokeStyle = css("--ugen-line"); x.lineWidth = 1.2; x.stroke();
+  }
+  for (const [k, col] of used) {               // each model: a line
+    const v = hist.map((h) => by(h, k));
+    for (const [a, b] of runsOf(v)) {
+      x.beginPath(); for (let i = a; i <= b; i++) i === a ? x.moveTo(X(i), Y(v[i])) : x.lineTo(X(i), Y(v[i]));
+      x.strokeStyle = col; x.lineWidth = 1.8; x.stroke();
+    }
+  }
+}
+/* one scale for every laptop-CPU sparkline, drawn from the right like the chart */
+function drawSpark(canvas, vals, color, scaleMax) {
+  const dpr = window.devicePixelRatio || 1, W = 120, H = 28;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const x = canvas.getContext("2d"); x.scale(dpr, dpr);
+  const v = vals.filter((a) => a != null); if (v.length < 2) return;
+  const mx = scaleMax || Math.max(1e-6, ...v);
+  const n = vals.length;
+  x.beginPath();
+  vals.forEach((a, i) => { const px = W * (59 - (n - 1 - i)) / 59, py = H - 2 - (H - 4) * Math.min(1, (a || 0) / mx); i ? x.lineTo(px, py) : x.moveTo(px, py); });
+  x.strokeStyle = color; x.lineWidth = 1.6; x.stroke();
+}
+
+/* render */
+let last = null, lastAt = 0, lastErr = null;      // lastAt: last GOOD snapshot (error frames do not count as fresh)
+function whereBadge(w) {
+  const lab = { ugen: T("ugen"), cpu: T("cpu"), gpu: T("gpu"), cpugpu: T("cpugpu"), unknown: T("unknown") }[w] || w;
+  const cls = w === "cpugpu" ? "gpu" : w;
+  return `<span class="where ${cls}">${esc(lab)}</span>`;
+}
+function stateCell(w, sim) {
+  const st = w.state || "idle";
+  const dot = st === "active" ? "on" : st === "error" ? "err" : st === "off" || st === "open" ? "off" : "";
+  return `<span class="state"><span class="dot ${dot}"></span>${esc(T(st) || st)}${sim ? `<span class="simtag">${esc(T("sim_state"))}</span>` : ""}</span>`;
+}
+function modePill(s) {
+  const replay = s.live === false;
+  const kind = s.mode === "internal" ? "internal" : s.rate ? "rate" : "public";
+  const mp = $("modepill");
+  mp.className = "pill" + (kind === "internal" ? " internal" : kind === "rate" ? " rate" : replay ? " replay" : "");
+  mp.textContent = (replay ? (kind === "internal" ? T("replay_internal") : kind === "rate" ? T("replay_rate") : T("replay")) : T(kind)) +
+    (s.chip_shown && kind !== "internal" ? T("chip_pill") : "");
+}
+/* the UGen300's busy share, measured inside SayGuard (GET /api/compute), shown with --show-chip or --internal */
+const CHIP_USER = { detect: "detector", verify: "verifier", asr: "asr", llm: "llm" };
+const busyPct = (v) => (v == null ? null : Math.round(v * 100));
+function chipBusy(s) { return s && s.chip_busy && s.chip_busy["5s"] ? s.chip_busy["5s"] : null; }
+function render(s) {
+  last = s;
+  const m = s.machine || {};
+  $("subtitle").textContent = m.logical ? T("sub")(m) : T("starting");
+  modePill(s);
+  const sg = s.sayguard || {}, sys = s.system || {}, dash = s.dashboard || {};
+  const warn = [];
+  if (lastErr) warn.push(T("monErr")(lastErr));
+  if (!sg.found) warn.push(T("noSg"));
+  else if (s.state_old || (s.state_error && (s.state_fails || 0) >= 3)) warn.push(T("noState"));
+  else if (s.state_age_s != null && s.state_age_s > 4) warn.push(T("slowState")(s.state_age_s));
+  if (s.elevated === false) warn.push(T("adminNote"));
+  $("warn").className = "warnbar" + (warn.length ? " show" : "") + (lastErr ? " bad" : ""); $("warn").textContent = warn.join("  ");
+  // a snapshot made for an illustration says so on the page itself (team rule: simulated data is labelled)
+  const simKeys = (s.sim && s.sim.keys) || [];
+  const q = lang === "zh" ? (x) => "「" + x + "」" : (x) => "“" + x + "”";
+  const simRows = (s.workloads || []).filter((w) => simKeys.includes(w.key));
+  const simNames = simRows.map((w) => q(L(w.title))).join(lang === "zh" ? "、" : ", ");
+  $("simpill").textContent = simKeys.length ? T("sim_pill") : "";
+  document.querySelector('[data-i="flowhint"]').textContent = T(simKeys.length ? "flowhint_sim" : s.live === false ? "flowhint_replay" : "flowhint");
+  $("simbar").className = "warnbar sim" + (simKeys.length ? " show" : "");
+  $("simbar").textContent = simKeys.length ? T("sim_bar")(simNames, s.sim.at, simRows.length) : "";
+
+  // KPI 1: models on the chip
+  const wl = s.workloads || [];
+  const ai = wl.filter((w) => w.ai && w.state !== "off");
+  const usable = (w) => !["error", "unknown"].includes(w.state);
+  const onChip = ai.filter((w) => w.where === "ugen" && usable(w)).length, unk = ai.filter((w) => w.where === "unknown").length;
+  const bad = ai.filter((w) => w.state === "error").length;
+  $("k1v").innerHTML = sg.found && ai.length ? T("k1v")(onChip, ai.length) : "–";
+  $("k1f").textContent = !sg.found ? "" : (bad ? T("k1bad")(bad) + (s.chip && s.chip.code && !["ok", "idle", "loading", "disabled"].includes(s.chip.code) ? L(s.chip.sub) + " · " : "") : "") +
+    T("k1f")(sg.ai_libs === undefined ? null : sg.ai_libs, sg.chip_runtime) + (unk ? T("k1unk")(unk) : "");
+  // KPI 2: AI work
+  $("k2v").innerHTML = !s.need ? "–" : s.need.per_op ? fmtOp(s.need.gflop) : fmtFlops(s.need.gflops);
+  $("k2f").textContent = s.need ? L(s.need.basis) : "";
+  $("k2l").textContent = s.need && s.need.label ? L(s.need.label) : T("k2");
+  // KPI 3: CPU, 5 s average
+  const logical = m.logical || 12;
+  const pct = recent((h) => h.pct), sgC = recent((h) => h.sg), dC = recent((h) => h.dash);
+  $("k3v").innerHTML = pct == null ? "–" : `${pct.toFixed(0)}<small>%</small>`;
+  const sgPct = sgC == null ? 0 : sgC / logical * 100, dPct = dC == null ? 0 : dC / logical * 100;
+  const rest = Math.max(0, (pct || 0) - sgPct - dPct);
+  $("k3bar").innerHTML = `<i style="width:${sgPct}%;background:var(--cpu)"></i><i style="width:${dPct}%;background:var(--c-dash)"></i><i style="width:${rest}%;background:var(--c-rest)"></i>`;
+  $("k3f").innerHTML = `<span class="sw" style="background:var(--cpu)"></span>${esc(T("k3f"))} <span class="num">${cores(sgC)}</span> · ` +
+    `<span class="sw" style="background:var(--c-dash)"></span>${esc(T("k3d"))} <span class="num">${cores(dC)}</span> · ` +
+    `<span class="sw" style="background:var(--c-rest)"></span>${esc(T("k3r"))} ${esc(T("k3u")(logical))}`;
+  // KPI 4: laptop memory
+  const total = sys.ram_total || m.ram;
+  const sgM = sg.private || sg.rss || 0, dM = dash.private || dash.rss || 0;
+  $("k4v").innerHTML = sys.ram_used == null || !total ? "–" : `${(sys.ram_used / 2 ** 30).toFixed(1)}<small>/ ${(total / 2 ** 30).toFixed(1)} GB</small>`;
+  const restM = Math.max(0, (sys.ram_used || 0) - sgM - dM);
+  if (total) $("k4bar").innerHTML = `<i style="width:${sgM / total * 100}%;background:var(--cpu)"></i><i style="width:${dM / total * 100}%;background:var(--c-dash)"></i><i style="width:${restM / total * 100}%;background:var(--c-rest)"></i>`;
+  const wmb = s.chip ? s.chip.weights_mb : null;
+  $("k4f").innerHTML = `<span class="sw" style="background:var(--cpu)"></span>${esc(T("sg"))} ${fmtB(sgM)} · <span class="sw" style="background:var(--c-dash)"></span>${esc(T("dash"))} ${fmtB(dM)}` +
+    (wmb ? "<br>" + esc(T("k4f")(fmtMB(wmb))) : "");
+
+  // flow
+  buildNodes(s);
+  const byKey = Object.fromEntries(wl.map((w) => [w.key, w]));
+  for (const n of NODES) {
+    const el = $(n.id); if (!el || !n.wl) continue;
+    const w = byKey[n.wl];
+    const on = w ? w.state === "active" : false;
+    el.classList.toggle("active", on); el.classList.toggle("idle", !!(w && n.ai && !on));
+  }
+  const act = (k) => byKey[k] && byKey[k].state === "active";
+  // A line moves while any of its workloads runs. It is drawn purple when only simulated work keeps it
+  // moving (team rule: anything simulated must be labelled as simulated).
+  const setE = (id, keys, slow) => {
+    const e = $(id); if (!e) return;
+    const on = keys.filter(act);
+    e.classList.toggle("on", on.length > 0); e.classList.toggle("slow", !!slow);
+    e.classList.toggle("sim", on.length > 0 && on.every((k) => simKeys.includes(k)));
+  };
+  setE("e_cam_dec", ["video"]); setE("e_dec_det", ["detect"]); setE("e_det_post", ["detect"]);
+  setE("e_post_dash", ["dashboard"]);     // open connections alone are not data: a locked screen keeps them open
+  setE("e_det_ver", ["verify"], true); setE("e_ver_post", ["verify"], true);
+  setE("e_mic_aud", ["asr_host", "asr"]); setE("e_aud_asr", ["asr"]); setE("e_asr_llm", ["llm"]); setE("e_llm_dash", ["llm"], true);
+  const cb = chipBusy(s);
+  const cp = s.chip_perf && s.chip_perf.state === "ok" && s.chip_perf.fresh && s.chip_perf.nnc_pct != null ? s.chip_perf : null;
+  $("chipsub").textContent = s.chip ? L(s.chip.sub) : "";
+  // the chip's numbers on their own line at the bottom of the chip box (the top line is already full)
+  $("chipsub2").textContent = [cp ? T("perf_sub")(Math.round(cp.nnc_pct), cp.cpu_pct == null ? "–" : Math.round(cp.cpu_pct)) : null,
+    cb ? T("chip_busy")(busyPct(cb.any)) : null].filter(Boolean).join("  |  ");
+
+  // workloads table
+  $("wlhint").textContent = L(s.wl_hint);
+  const cpuRows = wl.filter((w) => !w.ai && !w.hidden);
+  const shared = Math.max(1, ...cpuRows.flatMap((w) => (spark[w.key] || []).filter((v) => v != null)));
+  const rows = wl.filter((w) => !w.hidden).map((w) => {
+    const raw = w.host && w.host.cores != null ? w.host.cores : null;
+    const sm = !w.ai && spark[w.key] ? mean(spark[w.key].slice(-5)) : null;
+    const hostCores = raw == null ? null : (sm != null ? sm : raw);
+    const hostPct = hostCores == null ? null : hostCores / logical * 100;
+    const meter = hostPct == null ? "" : `<span class="meter" title="${esc(T("k3n")(logical))}"><i style="width:${Math.min(100, hostPct)}%"></i></span>`;
+    const internal = s.mode === "internal" && w.internal ? `<div class="internalbox">${esc(w.internal)}</div>` : "";
+    const ub = cb && w.ai && CHIP_USER[w.key] ? cb.by_user[CHIP_USER[w.key]] : undefined;
+    const busyLine = cb && w.ai && w.where === "ugen" ? `<div class="note">${esc(T("busy_row")(busyPct(ub || 0)))}</div>` : "";
+    const rateLine = w.need && w.need.gflops != null ? `<div class="note rate">${esc(T("rate_line")(fmtFlopsText(w.need.gflops)))}</div>` : "";
+    return `<tr>
+      <td><div class="wname">${esc(L(w.title))}</div><div class="wmodel">${esc(L(w.model))}</div>${internal}</td>
+      <td>${whereBadge(w.where)}</td>
+      <td class="r"><div class="big num">${w.op ? fmtOp(w.op.gflop) : "–"}</div><div class="note">${esc(w.op ? L(w.op.per) : L(w.op_note))}</div></td>
+      <td class="r"><div class="big num">${w.job && w.job.gflop != null ? fmtOp(w.job.gflop) : "–"}</div><div class="note">${esc(w.job ? L(w.job.what) : "")}</div>${rateLine}</td>
+      <td class="r"><div class="big num">${w.mem && w.mem.mb != null ? fmtMB(w.mem.mb) : "–"}</div><div class="note">${esc(w.mem ? L(w.mem.what) : "")}</div></td>
+      <td>${hostCores == null && w.ai && w.where === "ugen" && !["error", "unknown", "off"].includes(w.state) ? `<span class="onchip">${esc(T("onchip"))}</span>` :
+        `<span class="num big">${hostCores == null ? "–" : cores(hostCores)}</span><span class="unit">${hostCores == null ? "" : T("cores")}</span>`}${meter}<div class="note">${esc(w.host ? L(w.host.what) : "")}</div>${busyLine}</td>
+      <td>${stateCell(w, simKeys.includes(w.key))}${w.note ? `<div class="note">${esc(L(w.note))}</div>` : ""}<canvas class="spark" data-k="${esc(w.key)}"></canvas></td>
+    </tr>`;
+  });
+  $("wrows").innerHTML = rows.join("");
+  document.querySelectorAll("canvas.spark").forEach((cv) => {
+    const w = byKey[cv.dataset.k];
+    const col = w && w.where === "ugen" ? css("--ugen") : w && w.key === "dashboard" ? css("--c-dash") : w && w.where === "gpu" ? css("--gpu") : css("--cpu");
+    drawSpark(cv, spark[cv.dataset.k] || [], col, w && !w.ai ? shared : null);
+  });
+
+  // facts
+  const f = (k, v) => `<div class="fact"><span class="k">${esc(k)}</span><span class="v">${v}</span></div>`;
+  const facts = [];
+  facts.push(f(T("f_cpu"), esc(`${m.cpu || "–"} (${m.cores || "?"}C/${m.logical || "?"}T)`) +
+    (s.cpu_peak_gflops && m.base_mhz ? ` <span class="note">${esc(T("peak")(s.cpu_peak_gflops, m, s.cpu_peak_turbo_gflops, s.cpu_turbo_mhz))}</span>` : "")));
+  if (m.gpus && m.gpus.length) facts.push(f(T("f_gpu"), esc(m.gpus.join(" + "))));
+  if (s.chip) facts.push(f(T("f_chip"), esc(L(s.chip.spec))));
+  if (sg.ai_libs !== undefined) facts.push(f(T("f_libs"), sg.ai_libs === null ? esc(T("na")) : esc(sg.ai_libs.length ? sg.ai_libs.join(", ") : T("libs_none")) + (sg.loaded_hint ? ` <span class="note">· ${esc(L(sg.loaded_hint))}</span>` : "")));
+  if (sg.threads) facts.push(f(T("f_threads"), `<span class="num">${sg.threads}</span>` + (sg.decode_threads ? ` <span class="note">· ${esc(L(sg.decode_note))}</span>` : "")));
+  if (dash.gpu3d != null) facts.push(f(T("f_dash"), `<span class="num">${dash.gpu3d.toFixed(1)}%</span> ${esc(T("dashgpu"))} · <span class="num">${fmtMB(dash.gpumem_mb)}</span>`));
+  if (sg.gpu_ok && sg.gpu3d != null) facts.push(f(T("f_sggpu"), esc(T("sggpu")(sg.gpu3d, sg.gpuvideo || 0))));
+  if (cb) facts.push(f(T("f_busy"), esc(T("busy_def")(busyPct(cb.any)))));
+  if (s.chip_perf) {
+    const gb = (mb) => (mb == null ? "–" : (mb / 1024).toFixed(1));
+    const num = (v) => (v == null ? "–" : Math.round(v));
+    facts.push(f(T("f_perf"), cp ? esc(T("perf_line")(num(cp.nnc_pct), num(cp.cpu_pct), gb(cp.ram_used_mb), gb(cp.ram_total_mb), cp.sampling_ms, cp.every_s == null ? "?" : cp.every_s)) :
+      esc(["starting", "idle"].includes(s.chip_perf.state) ? T("perf_wait") : T("perf_none") + (s.chip_perf.error ? " · " + s.chip_perf.error : ""))));
+  }
+  if (s.monitor) facts.push(f(T("f_mon"), `<span class="num">${cores(s.monitor.cores)}</span> ${esc(T("cores"))} · <span class="num">${fmtMB(s.monitor.rss / 2 ** 20)}</span> · ${esc(T("monprio"))}`));
+  $("facts").innerHTML = facts.join("");
+  $("foot").textContent = T("footer") + " " + (s.mode === "internal" ? T("foot_int") : s.rate ? T("foot_rate") : cb ? "" : T("foot_pub")) +
+    (cb ? " " + T("foot_chip") : "");
+  drawCpu(s);
+  drawChip(s);
+}
+
+/* data */
+function onSnap(s) {
+  if (!s) return;
+  if (s.error) {              // a monitor problem: keep the last good picture, say what went wrong
+    lastErr = s.error;
+    if (last) render(last); else { $("warn").className = "warnbar show bad"; $("warn").textContent = T("monErr")(s.error); }
+    return;
+  }
+  lastErr = null; lastAt = Date.now();
+  pushHist(s); render(s);
+}
+function tick() {
+  const fresh = lastAt && Date.now() - lastAt < 4000;
+  $("app").classList.toggle("stale", !!lastAt && !fresh);
+  $("livedot").className = "dot " + (fresh ? (last && last.live === false ? "" : "live") : "stale");
+  $("clock").textContent = fresh && last ? (last.live === false ? "" : T("live") + " ") +
+    new Date(last.t * 1000).toLocaleTimeString(lang === "zh" ? "zh-TW" : "en-GB", { hour12: false }) : T("stale");
+  const sb = $("stalebar");
+  if (lastAt && !fresh) {
+    sb.className = "warnbar bad show";
+    sb.textContent = T("noData")(new Date(lastAt).toLocaleTimeString(lang === "zh" ? "zh-TW" : "en-GB", { hour12: false })) + (lastErr ? "  " + T("monErr")(lastErr) : "");
+  } else sb.className = "warnbar bad";
+}
+setInterval(tick, 500);
+function connect() {
+  const es = new EventSource("/events");
+  es.onmessage = (e) => { try { onSnap(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+  es.onerror = () => { es.close(); setTimeout(connect, 2000); };
+}
+window.addEventListener("resize", () => last && render(last));
+applyLang(); connect();
+</script>
+</body>
+</html>

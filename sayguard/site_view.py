@@ -31,7 +31,7 @@ def head_of(box: tuple) -> tuple[float, float, float, float]:
 
 def draw_site_tile(frame: np.ndarray, title: str, people: list[tuple[tuple, int | None, float]],
                    vehicles: list[tuple[tuple, str]], active: dict[str, list[tuple[str, float, str]]],
-                   active_types: dict[str, str], fps: float, blur: bool = True, out_width: int = 640,
+                   active_types: dict[str, str], fps: float | None, blur: bool = True, out_width: int = 640,
                    blur_boxes: list[tuple] | None = None) -> np.ndarray:
     """people: [(box, gid, conf)]; vehicles: [(box, label)]; active: subject key -> [(rule, s, severity)].
     blur_boxes: every person box the detector returned (the tracker leaves some out, and those
@@ -59,8 +59,9 @@ def draw_site_tile(frame: np.ndarray, title: str, people: list[tuple[tuple, int 
     out = cv2.resize(img, (out_width, int(H * out_width / W)), interpolation=cv2.INTER_AREA) if W != out_width else img
     cv2.rectangle(out, (0, 0), (out.shape[1], 24), DARK, -1)
     cv2.putText(out, title.encode("ascii", "replace").decode(), (6, 17), cv2.FONT_HERSHEY_SIMPLEX, 0.5, WHITE, 1, cv2.LINE_AA)
-    cv2.putText(out, f"{fps:4.1f} fps", (out.shape[1] - 78, 17), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (180, 255, 180), 1,
-                cv2.LINE_AA)
+    if fps is not None:      # None: the chip's numbers are not shown (B16, config.hide_chip_numbers)
+        cv2.putText(out, f"{fps:4.1f} fps", (out.shape[1] - 78, 17), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (180, 255, 180), 1,
+                    cv2.LINE_AA)
     return out
 
 

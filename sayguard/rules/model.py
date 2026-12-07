@@ -1,6 +1,7 @@
 """Rule schema shared by the engine, the natural-language parser and the API."""
 from __future__ import annotations
 
+import math
 import re
 import time
 import uuid
@@ -9,6 +10,21 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 RuleType = Literal["no_helmet", "person_present", "person_count_over", "object_present", "object_near_person"]
+Sensitivity = Literal["low", "medium", "high"]
+
+# B12 (#39): how readily a rule alerts, switched on its card.  medium is how every rule worked before B12, so a rule
+# saved without the field behaves as it always did.  These are choices for the owner, not values tuned on any data.
+# - min_duration_s is stored as the level's own value: switching rescales it from the medium one (low waits twice as
+#   long, high half as long), so a duration the officer said ("超過 5 秒") is the medium value.  Powers of two, so
+#   switching back and forth never drifts.
+# - min_conf: the detections a rule counts.  low counts only confident ones, by the tracker's own measure
+#   (sayguard.tracking.LOW_CONF, 0.35: a detection this sure starts a track; fainter ones only extend one), for people
+#   and for objects (open vocabulary reports from 0.20).  medium and high count all the detector reports
+#   (detector.conf / open_vocab.conf in the config; it reports nothing below them, so high cannot count more than medium
+#   does).  Per-camera mode only: warehouse mode's evaluation (RuleEngine.evaluate_site) does not apply it, so there
+#   only the duration changes.
+SENSITIVITY_DURATION: dict[str, float] = {"low": 2.0, "medium": 1.0, "high": 0.5}
+SENSITIVITY_MIN_CONF: dict[str, float] = {"low": 0.35, "medium": 0.0, "high": 0.0}
 
 RULE_TYPES: dict[str, str] = {
     "no_helmet": "a person is not wearing a hard hat",
@@ -87,9 +103,11 @@ class Rule(BaseModel):
     object: str | None = Field(default=None, description="English class name for object_* rules, e.g. forklift")
     threshold: float | None = Field(default=None, description="people count or metres")
     time_window: TimeWindow | None = None
-    min_duration_s: float = Field(default=2.0, ge=0)
+    # finite (B12): rules.json and /api/rules are JSON, which has no Infinity, and a sensitivity switch doubles the value
+    min_duration_s: float = Field(default=2.0, ge=0, allow_inf_nan=False)
     cooldown_s: float = Field(default=30.0, ge=0)
     severity: Literal["low", "medium", "high"] = "medium"
+    sensitivity: Sensitivity = "medium"
     message: str = ""
     enabled: bool = True
     source_text: str | None = None
@@ -114,6 +132,21 @@ class Rule(BaseModel):
         if v is not None:
             v.encode("utf-8")
         return v
+
+    @property
+    def min_conf(self) -> float:
+        """The lowest detection confidence this rule counts (0: every detection the detector reports)."""
+        return SENSITIVITY_MIN_CONF[self.sensitivity]
+
+    def at_sensitivity(self, level: str) -> Rule:
+        """A copy switched to `level`, its min_duration_s rescaled from this rule's medium value."""
+        if level not in SENSITIVITY_DURATION:
+            raise ValueError(f"sensitivity must be one of {', '.join(SENSITIVITY_DURATION)}")
+        medium = self.min_duration_s / SENSITIVITY_DURATION[self.sensitivity]
+        new = medium * SENSITIVITY_DURATION[level]
+        if not math.isfinite(new):
+            raise ValueError(f"min_duration_s {self.min_duration_s} is too long to switch to {level}")
+        return self.model_copy(update={"sensitivity": level, "min_duration_s": new})
 
     def covers(self, cam_id: str, zone: str) -> bool:
         """Camera/zone scope only (not enabled or time_window).

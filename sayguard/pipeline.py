@@ -1,10 +1,8 @@
 """The multi-camera loop: one batched detector call serves every camera that has a
 new frame, then per camera: track -> rules -> alerts -> annotated tile.
 
-Batching across cameras is what lets one accelerator serve many streams; it is
-also how the UGen300 would be fed (HailoRT batch 8: 252 FPS for YOLOv8s).  So the
-loop runs on one global tick at the target fps and takes every camera with a new
-frame into that tick's batch: cameras never drift into separate, smaller batches.
+Each tick collects the cameras with a new frame into one detector call. The HailoRT
+backend splits those frames into batches of up to the configured batch size for the UGen300.
 
 Everything slow or fallible sits off this loop or behind its own guard:
 YOLO-World/CLIP load in a background thread (object rules wait, hard hats do not),
@@ -26,16 +24,17 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
+from . import codes
 from .annotate import draw
-from .config import resolve
+from .config import hide_chip_numbers, resolve
 from .detectors import make_detector
 from .events import EventStore
-from .llm import LLMClient
+from .llm import LLMClient, make_llm  # noqa: F401  (LLMClient: tests patch pipeline.LLMClient.available)
 from .privacy import FaceHold, anonymise
 from .rules import CameraInfo, Rule, RuleEngine
 from .rules.engine import Fired
 from .rules.model import label_matches
-from .sources import VideoSource
+from .sources import OFFLINE_AFTER_S, OfflineWatch, VideoSource
 from .tracking import CameraTracker
 from .types import Detection, Event, FramePacket
 
@@ -44,6 +43,18 @@ log = logging.getLogger("sayguard.pipeline")
 OV_RETRY_S = 120.0          # after a failed YOLO-World load / class encoding (memory refusal, OOM, I/O)
 OV_INFER_RETRY_S = 60.0     # after a failed open-vocabulary inference
 OV_PERMANENT = (ImportError, FileNotFoundError)   # will not fix itself: needs an install or the weights
+# What a failed first load becomes (codes.for_load_error): an ImportError (a package is missing) is no_runtime,
+# permanent, and ov_usable() turns False, so object rules that need a new object are refused as "not supported" until
+# SayGuard restarts or the pipeline is rebuilt (a camera change makes a new one). A FileNotFoundError is no_model
+# (permanent, rules are not refused). Anything else is error and is retried after OV_RETRY_S, rules are not refused.
+# On Windows a PyTorch whose DLLs cannot be loaded can end in any of the three, depending on where it fails:
+# `from torch._C import *` raises ImportError ("DLL load failed while importing _C"), so no_runtime; torch's own
+# DLL loader raises ctypes.WinError, an OSError for most codes (126, 127: error) and a FileNotFoundError only for
+# 2 and 3 (no_model). For no_model and error the plain status says that the rules for new objects cannot fire until
+# it loads. tests/test_open_vocab.py pins all three.
+# Known limit: is_available() only looks (find_spec), so a PyTorch that is installed but broken is found at the first
+# load, and the first rule for a new object is accepted before that. A probing `import torch` at start-up would remove
+# that, but costs about 1.4 s and 500 MB of memory (measured on a PC that has it) on a machine that may never use it.
 RETENTION_CHECK_S = 3600.0  # how often old alerts and snapshots are purged
 LOG_EVERY_S = 30.0          # a failure repeating every frame is logged at most this often
 
@@ -102,16 +113,19 @@ class Pipeline:
         self.fps_target = float(cfg["streams"]["fps"])
         self.stale_s = max(2.0, 3.0 / self.fps_target)   # no frame processed this long -> camera offline
         self.tile_w = int(cfg["streams"].get("tile_width", 640))
+        self.tile_fps = not hide_chip_numbers(cfg)   # B16: no frame rate burned into the tiles on the chip
         self.blur = bool(cfg.get("privacy", {}).get("blur_faces", True))
         rd = cfg.get("retention_days", 14)
         self.retention_days = float(rd) if rd else 0.0    # 0 / null keeps everything
         self.zones = cfg.get("zones", {})
-        self.cam_cfg = cfg["cameras"]
+        # a camera whose stored password cannot be decrypted on this PC has source None: it stays in the
+        # camera list (state.build_state reports it as needs_password) but is not started
+        self.cam_cfg = [c for c in cfg["cameras"] if c.get("source") is not None]
         self.cam_infos = [CameraInfo(c["id"], c["name"], c["zone"]) for c in self.cam_cfg]
         self.engine = RuleEngine(self.cam_infos, resolve(cfg["rules_file"]))
         self.engine.load(cfg.get("default_rules"))
-        self.store = EventStore(resolve(cfg["events_db"]), resolve(cfg["snapshots_dir"]))
-        self.detector = make_detector(cfg)
+        # one store per database file and process: subscriptions outlive a rebuild (docs/INTERFACES.md section 10)
+        self.store = EventStore.shared(resolve(cfg["events_db"]), resolve(cfg["snapshots_dir"]))
         from .verify import Verifier, VlmBackend, make_backend
         vcfg = cfg.get("verifier") or cfg.get("vlm", {})
         v_enabled = vcfg.get("enabled", True)
@@ -122,20 +136,36 @@ class Pipeline:
             err = preload_model_libs()   # main thread, before the VLM worker or an ASR request can race
             if err:
                 log.warning("transformers not available (VLM/ASR will report it): %s", err)
-        self.llm = LLMClient(cfg["llm"]["base_url"], cfg["llm"]["model"], cfg["llm"].get("timeout_s", 60))
+        self.llm = make_llm(cfg)
         # open vocabulary: built and re-classed by a background thread, read by the loop
         self._ov = None
         self._ov_enabled = bool(cfg.get("open_vocab", {}).get("enabled", True))
         self._ov_error: str | None = None
+        self._ov_code = codes.ERROR       # the status code of _ov_error (read only while there is an error)
         self._ov_retry_at = 0.0           # time.time() before which no load/inference is tried; inf = never
         self._ov_thread: threading.Thread | None = None
         self._ov_lock = threading.Lock()
+        if self._ov_enabled:
+            from .detectors.open_vocab import is_available as is_ov_available
+            if not is_ov_available():
+                # Not "turned off": the setting stays as the configuration says. The runtime is missing, which will
+                # not fix itself, so no load is ever tried and a rule that asks for objects reports no_runtime.
+                self._ov_error = "ImportError: PyTorch or ultralytics is not installed (YOLO-World needs them)"
+                self._ov_code = codes.NO_RUNTIME
+                self._ov_retry_at = math.inf
+                log.info("open-vocabulary detector cannot run: PyTorch or ultralytics is not installed")
         self.states: dict[str, CamState] = {}
         for c, info in zip(self.cam_cfg, self.cam_infos):
             zname = self.zones.get(info.zone, {}).get("en", info.zone)
             self.states[info.id] = CamState(info=info, source=self._make_source(c), tracker=self._make_tracker(),
                                             title=f"{info.id.upper()}  {info.name} | {zname}")
+        # camera outages become system events once they last streams.offline_after_s (B7)
+        self.offline_watch = OfflineWatch(self.store, self.states,
+                                          cfg["streams"].get("offline_after_s", OFFLINE_AFTER_S))
         self.verifier = Verifier(v_backend, self.store, enabled=v_enabled)
+        # the door camera's access check (12/19 demo): its own thread, fed by _process_camera
+        from .gate import make_gate
+        self.gate = make_gate(cfg, self.store, self.cam_infos, resolve)
         self.stats = {"frames_per_s": 0.0, "det_batch_ms": 0.0, "det_capacity_fps": 0.0,
                       "batch_size": 0.0, "ov_ms": 0.0, "started": time.time()}
         self._stop = threading.Event()
@@ -145,9 +175,22 @@ class Pipeline:
         self._purge_thread: threading.Thread | None = None
         self._last_log: dict[str, float] = {}
         self.cond = threading.Condition()
+        # last: nothing after it can fail, so a failed build never leaves a model (or the chip) open
+        self.detector = make_detector(cfg)
 
     def _make_source(self, cam_cfg: dict):
-        return VideoSource(cam_cfg["id"], source_arg(cam_cfg["source"]))
+        # B16: the same footage on this PC, for the owner's switch while the stream is down (sources.use_local_copy)
+        extra = {"local_copy": str(resolve(cam_cfg["local_copy"]))} if cam_cfg.get("local_copy") else {}
+        return VideoSource(cam_cfg["id"], source_arg(cam_cfg["source"]),
+                           on_status_change=self._on_source_status_change, **extra)
+
+    def _on_source_status_change(self, cam_id: str, online: bool, reason: str) -> None:
+        """A reader's own report that it lost or got back its frames.  Nothing is recorded here: the offline
+        watch records an outage only once it has lasted streams.offline_after_s, and its recovery once
+        (docs/INTERFACES.md section 10).  This only has the watch look now instead of at its next pass."""
+        watch = getattr(self, "offline_watch", None)
+        if watch is not None:
+            watch.poke()
 
     def _make_tracker(self) -> CameraTracker:
         return CameraTracker(self.fps_target)
@@ -159,14 +202,25 @@ class Pipeline:
             log.info("Windows power throttling is off for this process (HighQoS)")
         for st in self.states.values():
             st.source.start()
+        self.offline_watch.start()
         self.verifier.start()
+        gate = getattr(self, "gate", None)      # getattr: tests drive start() on stand-in objects
+        if gate is not None:
+            gate.start()
         self._thread.start()
 
     def stop(self) -> None:
         self._stop.set()
+        self.offline_watch.stop()
         for st in self.states.values():
             st.source.stop()
         self.verifier.stop()
+        gate = getattr(self, "gate", None)
+        if gate is not None:
+            gate.stop()
+        if self._thread.is_alive():
+            self._thread.join(timeout=5.0)      # close() below waits for a chip run still in flight
+        self.detector.close()
 
     def _log_failure(self, key: str, msg: str, *args) -> None:
         """log.exception, at most once per LOG_EVERY_S per key (call inside an except block)."""
@@ -202,21 +256,22 @@ class Pipeline:
 
     def _ov_prepare(self, names: set[str]) -> None:
         """Background worker: build YOLO-World on first use, then encode `names`."""
-        fail: tuple[str, bool] | None = None
+        fail: tuple[str, bool, str] | None = None
         try:
             ov = self._ov if self._ov is not None else self._build_ov()
             ov.set_classes(names)
             if not ov.ready_for(names):   # would otherwise restart this worker on every tick
                 raise RuntimeError(f"class set {sorted(names)} did not load")
         except Exception as e:  # no memory, missing weights/CLIP, CUDA trouble: object rules wait
-            fail = (f"{type(e).__name__}: {e}"[:300], isinstance(e, OV_PERMANENT))
+            fail = (codes.scrub_paths(f"{type(e).__name__}: {e}")[:300],      # scrub, then cut: see scrub_paths
+                    isinstance(e, OV_PERMANENT), codes.for_load_error(e))
             log.warning("open-vocabulary detector could not be prepared", exc_info=True)
         if fail is None:
             with self._ov_lock:
                 self._ov_error, self._ov_retry_at = None, 0.0
             log.info("open-vocabulary detector ready for: %s", ", ".join(sorted(names)))
             return
-        self._ov_failed(*fail, retry_s=OV_RETRY_S)
+        self._ov_failed(fail[0], fail[1], retry_s=OV_RETRY_S, code=fail[2])
         # outside the except block, so its traceback no longer pins a half-built model
         _release_partial()
 
@@ -232,9 +287,10 @@ class Pipeline:
             self._ov = ov
         return ov
 
-    def _ov_failed(self, msg: str, permanent: bool, retry_s: float) -> None:
+    def _ov_failed(self, msg: str, permanent: bool, retry_s: float, code: str = codes.ERROR) -> None:
+        """code: why, as a status code. A failed inference (not a load) stays "error": the weights loaded."""
         with self._ov_lock:
-            self._ov_error = msg
+            self._ov_error, self._ov_code = msg, code
             self._ov_retry_at = math.inf if permanent else time.time() + retry_s
         log.warning("object rules paused: %s (%s)", msg,
                     "fix it and restart" if permanent else f"retrying in {retry_s:.0f} s")
@@ -253,7 +309,7 @@ class Pipeline:
         try:
             res = ov.infer([p.frame for _, p, _ in jobs])
         except Exception as e:
-            msg = f"{type(e).__name__}: {e}"[:300]
+            msg = codes.scrub_paths(f"{type(e).__name__}: {e}")[:300]      # scrub, then cut: see scrub_paths
             log.warning("open-vocabulary inference failed", exc_info=True)
             for st, _, _ in jobs:
                 st.ov_last = []
@@ -268,7 +324,8 @@ class Pipeline:
 
     # ------------------------------------------------------------------ loop
     def _loop(self) -> None:
-        period = 1.0 / self.fps_target
+        period = 1.0 / self.fps_target if self.states else 1.0
+        retry_while_idle = getattr(self.detector, "retry_while_idle", None)
         every_n = max(1, int(self.cfg.get("open_vocab", {}).get("every_n_frames", 3)))
         # the grid runs on the monotonic clock: a wall-clock step (time sync, someone setting the
         # clock back) must not freeze every camera for the size of the step
@@ -289,10 +346,11 @@ class Pipeline:
                 pkt = st.source.latest()
                 if pkt is not None and pkt.index != st.last_idx:
                     batch.append((st, pkt))
-            if not batch:
-                continue
             try:
-                self._process(batch, tick, every_n)
+                if batch:
+                    self._process(batch, tick, every_n)
+                elif retry_while_idle is not None:
+                    retry_while_idle()
             except Exception:
                 self._log_failure("step", "pipeline step failed")
 
@@ -353,6 +411,10 @@ class Pipeline:
 
     def _process_camera(self, st: CamState, pkt: FramePacket, d: list[Detection], rule_types: dict[str, str]) -> None:
         people, heads = st.tracker.update(d, pkt.ts)
+        gate = getattr(self, "gate", None)
+        at_door = gate is not None and st.info.id == gate.cam_id
+        if at_door:
+            gate.offer(pkt.frame, pkt.ts, [(x.xyxy, x.label, x.conf) for x in d if x.label in ("helmet", "head")])
         st.people = len(people)
         st.no_helmet = sum(1 for h in heads if h.label == "head")
         objects = st.ov_last if pkt.ts - st.ov_ts < 1.5 else []
@@ -369,8 +431,10 @@ class Pipeline:
                 self._emit(st, pkt, f, heads, objects, blur_boxes)
             except Exception:
                 self._log_failure(f"emit-{st.info.id}", "camera %s: could not record alert %r", st.info.id, f.rule.name)
-        tile = draw(pkt.frame, st.title, heads, objects, res.active, rule_types, res.links, st.fps,
-                    blur=self.blur, out_width=self.tile_w, blur_boxes=blur_boxes)
+        # gate.show_faces: the door camera's tile shows faces (sayguard/gate.py); every other tile keeps privacy.blur_faces
+        blur = self.blur and not (at_door and getattr(gate, "show_faces", False))
+        tile = draw(pkt.frame, st.title, heads, objects, res.active, rule_types, res.links,
+                    st.fps if self.tile_fps else None, blur=blur, out_width=self.tile_w, blur_boxes=blur_boxes)
         ok, buf = cv2.imencode(".jpg", tile, [cv2.IMWRITE_JPEG_QUALITY, 72])
         if ok:
             st.jpeg, st.jpeg_seq = buf.tobytes(), st.jpeg_seq + 1
@@ -474,20 +538,53 @@ class Pipeline:
         wanted = self.engine.all_objects()
         with self._ov_lock:
             ov, err, retry_at, busy = self._ov, self._ov_error, self._ov_retry_at, self._ov_busy()
+            err_code = self._ov_code          # taken with err, so the two belong together
         if not self._ov_enabled:
             err, retry_at = "disabled in config", math.inf
         ready = bool(wanted) and ov is not None and not busy and ov.ready_for(wanted)
         if not wanted or (busy and self._ov_enabled):
             err = None   # nothing asks for objects, or a retry is loading right now
-        return {"loaded": ready, "busy": busy, "error": err,
+        code = self._ov_status_code(ready, busy, err, err_code)
+        return {"loaded": ready, "busy": busy, "ok": code in codes.USABLE, "code": code,
+                "error": codes.scrub_paths(err) if err else None,
                 "retry_in_s": round(max(0.0, retry_at - now)) if err and retry_at != math.inf else None,
                 "classes": sorted(wanted), "ms": round(self.stats["ov_ms"], 1)}
+
+    def ov_usable(self) -> bool:
+        """Can open vocabulary work on this device at all? No when it is switched off in the configuration or its
+        runtime (PyTorch, ultralytics) is not installed. A load that failed for another reason (weights missing, out
+        of memory) is not a "no": that can be fixed on this device."""
+        if not self._ov_enabled:
+            return False
+        with self._ov_lock:
+            return not (self._ov_error is not None and self._ov_code == codes.NO_RUNTIME)
+
+    def native_objects(self) -> set[str]:
+        """Objects this pipeline's own detector finds, so a rule for them needs no open vocabulary. None here: in the
+        per-camera mode every object rule goes to YOLO-World, and the detector's labels (head, helmet) are what
+        the hard-hat rules use. SitePipeline overrides this."""
+        return set()
+
+    def _ov_status_code(self, ready: bool, busy: bool, err: str | None, err_code: str | None = None) -> str:
+        """Open vocabulary's status code (docs/INTERFACES.md, section 6). disabled: switched off in the
+        configuration. loading: the background thread is building YOLO-World or encoding class names.
+        An error is no_runtime (torch or ultralytics missing), no_model (weights missing) or error (anything
+        else, including out of memory and a failed inference). idle: nothing asks for objects yet, or the
+        weights are not loaded because no rule needs them."""
+        if not self._ov_enabled:
+            return codes.DISABLED
+        if busy:
+            return codes.LOADING
+        if err:
+            return err_code or self._ov_code      # err_code: the one read together with err (under the lock)
+        return codes.OK if ready else codes.IDLE
 
     def status(self) -> dict:
         now = time.time()
         c = self.store.counts(now - 24 * 3600, now + 1)
         return {
             "detector": self.detector.name,
+            "detector_state": self.detector.status(),
             "stats": {k: (round(v, 2) if isinstance(v, float) else v) for k, v in self.stats.items()},
             "cameras": {cid: self._camera_status(st, now) for cid, st in self.states.items()},
             "hailo": self.hailo_estimate(),

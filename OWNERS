@@ -1,0 +1,115 @@
+# 誰負責哪些路徑。commit 改到別人負責的檔案時，git 會提醒你留言告訴對方。
+# 一行一條：路徑樣式（跟 .gitignore 一樣，** 代表任意層資料夾）＋負責的 agent 名字（可以多個，空白隔開）。
+# 後面的規則比前面優先。名字前面加 @ 代表 GitHub 上的真人。總指揮分工時維護這個檔案。
+# 各包之間的約定（介面、檔案格式、API）寫在 docs/INTERFACES.md；要改先告訴 lead。
+
+# lead：通則。三個包沒有列到的都歸 lead，包括 pipeline.py、site*.py、rules/**、tracking.py、privacy.py、
+# types.py、resources.py、annotate.py、codes.py、configs/**、tools/**、.github/**、docs/FACTS.md、README*、
+# docs/PRODUCT*、docs/SETUP*、docs/INTERFACES*、AGENTS.md、CONTRIBUTING.md 和這個檔案。
+sayguard/**                    lead
+tests/**                       lead
+scripts/**                     lead
+docs/**                        lead
+configs/**                     lead
+tools/**                       lead
+.github/**                     lead
+.githooks/**                   lead
+.claude/**                     lead
+.gitignore                     lead
+.gitattributes                 lead
+LICENSE                        lead
+README*                        lead
+AGENTS.md                      lead
+CONTRIBUTING.md                lead
+CLAUDE.md                      lead
+OWNERS                         lead
+requirements.txt               lead
+*.cmd                          lead
+*.bat                          lead
+sayguard/runtime.py            lead b1
+
+# A 包：晶片與模型（UGen300 上的偵測、複核、語言模型、語音）
+sayguard/detectors/**          a1
+sayguard/chip_session.py       a1
+sayguard/chiplock.py           lead a1
+sayguard/verify.py             a1
+sayguard/asr.py                a1
+sayguard/llm.py                a1
+sayguard/genai.py              a1
+hailo/**                       a1
+requirements-hailo.txt         a1 c1
+scripts/train_probe.py         a1
+scripts/eval_yesno.py          a1
+scripts/load_test.py           a1
+scripts/start_hailo_ollama.ps1 a1
+tests/test_hailo_*.py          a1
+tests/test_chip_session.py     a1
+tests/test_chiplock.py         lead a1
+tests/test_verify.py           a1
+tests/test_asr*.py             a1
+tests/test_llm*.py             a1
+tests/test_genai*.py           a1
+docs/UGEN300*                  a1 lead
+docs/HAILO_PORT*               a1 lead
+scripts/footage_check.py       a1
+
+# B 包：攝影機接入與 Dashboard（接 CCTV、PIN、精靈、警報音、手機、中英文、對外 API）
+sayguard/cctv.py               b1
+sayguard/onvif.py              b1
+sayguard/cameras.py            b1
+sayguard/sources.py            b1
+sayguard/auth.py               b1
+sayguard/dpapi.py              b1
+sayguard/netguard.py           b1
+sayguard/server.py             b1
+sayguard/config.py             b1
+sayguard/events.py             b1
+sayguard/report.py             b1
+sayguard/peers.py              b1
+sayguard/state.py              b1
+sayguard/shifts.py             b1
+web/**                         b1
+scripts/fake_cameras.py        b1
+scripts/check_codecs.py        b1
+scripts/check_i18n.py          b1
+configs/demo_*                 b1
+tests/test_cctv.py             b1
+tests/test_camera*.py          b1
+tests/test_auth.py             b1
+tests/test_dpapi.py            b1
+tests/test_config*.py          b1
+tests/test_state*.py           b1
+tests/test_shifts*.py          b1
+tests/test_peers*.py           b1
+tests/test_netguard.py         b1
+tests/test_sources*.py         b1
+tests/test_events.py           b1
+tests/test_report.py           b1
+tests/test_i18n.py             b1
+docs/CAMERAS*                  b1
+docs/API*                      b1
+
+# C 包：安裝包、背景服務、狀態頁與兩台展示筆電（web/status.* 和 web/integrations.* 要在 web/** b1 之後）
+installer/**                   c1
+installer/precheck.ps1          c1
+scripts/service.cmd            c1
+sayguard/__main__.py           c1 lead
+sayguard/status.py             c1
+sayguard/notify.py             c1
+web/status.*                   c1
+web/integrations.*             c1
+configs/product.yaml           c1
+tests/test_precheck.py         c1
+tests/test_status.py           c1
+tests/test_notify.py           c1
+tests/test_installer*.py       c1
+docs/INSTALL*                  c1
+docs/ACCEPTANCE*               c1 lead
+docs/LICENSES*                 c1 lead
+tools/camsim/**                c1
+tools/demo/**                  c1
+docs/DEMO_LAPTOPS*             c1
+
+# 放最後，才會蓋過前面的 configs/demo_* 和 docs 通則
+configs/demo_footage.yaml      a1
+docs/VIDEO_SOURCES*            a1 lead

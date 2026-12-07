@@ -1,0 +1,60 @@
+{
+ "calib_zh": [
+  "倉庫裡超過五個人的時候提醒我",
+  "工作坊有人沒戴安全帽就馬上通知",
+  "晚上八點以後入口不能有人",
+  "有人靠近堆高機兩公尺以內要警告",
+  "貨架區同時超過三個人就發出警報",
+  "下午五點以後倉庫不能有人逗留",
+  "如果有人在黃色警戒線內停留超過十秒就通知我",
+  "A區的人數超過四個要提醒",
+  "有人沒穿反光背心進入倉庫時通知主管",
+  "B區有人跌倒的話立刻警告",
+  "早上七點以前工作坊不能有人",
+  "卸貨區超過六個人時提醒值班人員",
+  "有人在機台旁邊沒戴安全帽超過三秒就通知",
+  "二號攝影機看到有人就通知我",
+  "倉庫門口有人停留超過一分鐘要提醒",
+  "週末整個工廠都不能有人",
+  "堆高機附近有行人要馬上警告",
+  "工作坊裡面同時有兩個人以上就提醒",
+  "有人進入危險區域就發出警報",
+  "夜班時間倉庫只能有一個人"
+ ],
+ "calib_en": [
+  "Notify me when more than five people are in the warehouse",
+  "Warn me if someone in the workshop is not wearing a hard hat",
+  "Nobody should be at the entrance after eight p.m.",
+  "Alert me if anyone gets within two meters of the forklift",
+  "Send an alarm if more than three people are in the rack area",
+  "Tell me when someone stays inside the yellow line for more than ten seconds",
+  "Remind me if zone A has more than four people",
+  "Notify the supervisor when someone enters the warehouse without a safety vest",
+  "No one should be in the workshop before seven a.m.",
+  "Warn me if a person stands next to the machine without a helmet for three seconds"
+ ],
+ "eval_zh": [
+  "倉庫有三人以上告訴我",
+  "倉庫超過3個人要提醒",
+  "工作坊有人沒戴安全帽超過5秒就通知我",
+  "晚上十點以後倉庫不能有人",
+  "W09-3有人進入黃色警戒區內提醒我",
+  "出貨區超過兩個人的時候通知我",
+  "有人在倉庫裡沒戴安全帽要警告",
+  "晚上九點以後工作坊不能有人",
+  "入口有人停留超過三十秒就提醒我",
+  "堆高機三公尺內有人要立刻通知",
+  "倉庫裡面有人戴著安全帽也要記錄",
+  "下班以後倉庫門口不能有人"
+ ],
+ "eval_en": [
+  "Warn me if more than 3 people are in the warehouse",
+  "Alert me if anyone in the workshop is without a hard hat for more than 5 seconds",
+  "Tell me if anyone is in the warehouse after ten p.m.",
+  "Notify me when two or more people are in the loading area",
+  "Alert me if someone without a hard hat is in the warehouse",
+  "Warn me if anyone stays at the entrance for more than thirty seconds",
+  "Nobody may be in the workshop after nine p.m.",
+  "Alert me immediately if someone is within three meters of the forklift"
+ ]
+}

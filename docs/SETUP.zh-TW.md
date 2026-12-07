@@ -24,7 +24,7 @@ python -m venv venv
 venv\Scripts\activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 pip install -r requirements.txt
-ollama serve                                   # 另開一個終端機執行（Stage II 改由 UGen300 上的 hailo-ollama 提供）
+ollama serve                                   # PC 原型使用，另開一個終端機執行
 ollama pull qwen2.5:1.5b
 ```
 
@@ -92,9 +92,11 @@ python -m sayguard serve --config configs/warehouse.yaml   # http://127.0.0.1:80
 
 ## 重現數據
 
+先把可供量測、有人入鏡的 `.mp4` 放在 `@work/measurement/hardhat/`。使用自行拍攝且可供量測的錄影，或已取得量測授權的影片。`--frames` 指定的資料夾如果沒有可讀的 MP4，benchmark 會改用隨機雜訊。Mixkit 展示片和保留測試場景都不要放進量測資料夾。[素材用途](../configs/demo_footage.yaml)
+
 ```powershell
 python scripts/eval_detector.py              # 安全帽偵測模型，測試集 -> detector_metrics.json
-python scripts/benchmark.py                  # 處理量表格 -> benchmark.md
+python scripts/benchmark.py --frames "@work/measurement/hardhat"   # PC 處理量與官方參考值的估算
 python scripts/eval_rules.py                 # 工地模式的規則解析（打字輸入的句子）-> rule_parsing.json（需要 Ollama）
 python scripts/eval_rules.py --site          # 倉庫模式的規則解析（打字輸入的句子）-> rule_parsing_site.json
 python scripts/eval_spoken_rules.py          # 同一批保留測試句改用講的（合成語音、加工地噪音）-> rule_parsing_spoken.json（需要 Ollama、edge-tts）
@@ -127,6 +129,26 @@ python scripts/eval_site.py --config configs/eval/warehouse_018.yaml --all-zones
     提示詞、分批內容和評分結果在 `report_actions_judging/`。重跑 `eval_report.py` 會產生新的
     `report_actions.json`，裡面沒有評分。
 - **Hailo 編譯與模擬器驗證**放在 `hailo/`，見下一節。
+
+## 在 UGen300 上執行
+
+偵測模型不需要 GPU 或 PyTorch。第一次設定機器（驅動程式、信任發行者、韌體）請看 [UGEN300.zh-TW.md](UGEN300.zh-TW.md)。接著：
+
+```powershell
+python -m venv venv
+venv\Scripts\activate
+pip install "C:\Program Files\HailoRT\python\hailort-5.3.2-cp312-cp312-win_amd64.whl"
+pip install -r requirements-hailo.txt
+hailortcli fw-control identify                  # 應該顯示 HAILO10H 和韌體版本
+```
+
+把 HEF 放到 `@work/models`，再跑 `python -m sayguard serve --config configs/site.yaml --backend hailo`。這條指令只切換偵測器。產品和安全帽展示設定也會在晶片上跑 CLIP、Whisper 和 Qwen。晶片被占用或沒插時，儀表板會顯示原因。`python hailo/eval_chip.py helmet`（倉庫用 `site`）使用驗證集，結果寫到 `@work/results`。
+
+在自己的測試機跑 Stage II 負載測試前，先停止自己的 SayGuard 服務。在共用機上請依[晶片共用說明](UGEN300.zh-TW.md#共用晶片)排隊。使用前面準備的量測影片，並把自己錄的一句規則放在 `@work/measurement/rule.wav`。結果留在 `@work/results/load_test`。
+
+```powershell
+python scripts/load_test.py --videos "@work/measurement/hardhat" --speech "@work/measurement/rule.wav"
+```
 
 ## 重建 Hailo 檔案
 
@@ -168,7 +190,25 @@ python hailo/eval_pc_baseline.py
 python hailo/clip_probe_int8.py dump
 hailomz parse clip_vit_b_32_image_encoder --hw-arch hailo10h
 python hailo/clip_probe_int8.py emulate --har clip_vit_b_32_image_encoder.har
+
+# CLIP ViT-B/32 影像編碼器 -> Hailo-10H HEF：Model Zoo 用 v5.4.0 tag（setup_dfc.sh 會 clone 這版；
+# 舊的 clone 用 git -C ~/hailo/hailo_model_zoo fetch --depth 1 origin tag v5.4.0 && git -C
+# ~/hailo/hailo_model_zoo checkout v5.4.0 切過去），模型腳本照它原樣，校正用 yesno_crops_trainval.npz
+# 的 64 張 train crop。optimize 會寫 clip_vit_b_32_optimize.json，compile 會寫 clip_vit_b_32_build.json
+# （DFC 版本、Model Zoo commit、校正圖的索引、HEF 的 sha256）。
+python hailo/build_clip.py parse
+python hailo/build_clip.py optimize --npz <yesno_crops_trainval.npz>
+python hailo/build_clip.py compile --install          # Colab T4 VM 上約 1 小時 45 分
+# 在模擬器上用 val crop 量跟 PyTorch 特徵的 cosine -> clip_hef_int8.json（另存每張的 .npz）
+python hailo/build_clip.py cosine --npz <yesno_crops_trainval.npz> --split val
 ```
+
+CLIP 的 HEF 是在 Colab 上用 `hailo/colab_build_clip.ipynb` 建的：它在 Python 3.10 的 venv 裡裝好
+DFC 和 Model Zoo，跑同樣的步驟，所有輸出都留在 Google Drive。
+
+`yesno_crops_trainval.npz` 是 `clip_probe_int8.py dump` 輸出的 train 和 val crop，拿掉了 test
+（檔案裡的 `source` 欄位有寫）。直接用 dump 產生的 `yesno_crops.npz` 也可以：校正只讀 train crop，
+`cosine` 會拒絕 `--split test`。
 
 ## 專案結構
 

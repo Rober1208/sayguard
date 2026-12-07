@@ -1,0 +1,84 @@
+# The installed product's base config (C5, #50).  It ships in %ProgramFiles%\SayGuard\configs and is never
+# edited while SayGuard runs; what the owner changes in the dashboard goes to @work/state-product/local.yaml
+# (docs/INTERFACES.md sections 1 and 2).  @work is %ProgramData%\SayGuard (the service sets SAYGUARD_WORK).
+#
+# Every backend is one that needs no PyTorch, because the installer carries none (D4, INTERFACES section 9).
+# There are no demo cameras: the owner adds them in the setup wizard.
+
+local_file: "@work/state-product/local.yaml"
+
+site_name: "SayGuard"
+
+detector:
+  backend: hailo                # the UGen300; without the chip or its driver SayGuard still starts and says what is missing
+  hef: "@work/models/helmet_yolov8s.hef"
+  imgsz: 640
+  conf: 0.25                    # tracker: >=0.35 starts a track, 0.25-0.35 only extends one
+
+# Off: YOLO-World runs only on a PC with PyTorch, and the demo PC has none (A14, INTERFACES section 8).
+open_vocab:
+  enabled: false
+
+# A10: the CLIP check of each hard-hat alert runs on the UGen300 (no PyTorch).  The installer seeds the head
+# (helmet_probe.npz) but not the CLIP HEF: C10's provision copies it into @work/models.  Use A4's rebuilt
+# clip_vit_b_32.hef and check its SHA-256 (docs/results/clip_hef_int8.json), never an older file with the same
+# name.  While a file is missing, SayGuard runs and alerts stay unchecked; the dashboard names the missing file.
+verifier:
+  enabled: true
+  backend: clip_hailo
+  hef: "@work/models/clip_vit_b_32.hef"
+  probe: "@work/models/helmet_probe.npz"
+
+# The language model and speech run on the chip (A8, A9), through the same ChipSession as the detector.  Their HEFs are
+# Hailo GenAI files that the installer does not carry (licence): they come from the USB stick into @work/models/genai/
+# (provision_laptop2.ps1 -Step Models).  While one is missing SayGuard runs, spoken rules use the code-only parser, and
+# the status page names the file.  The demo speaks English.
+llm:
+  backend: hailo
+  hef: "@work/models/genai/Qwen2.5-1.5B-Instruct.hef"
+  model: "qwen2.5:1.5b"
+  timeout_s: 60
+
+asr:
+  backend: hailo
+  hef: "@work/models/genai/Whisper-Small.hef"
+  language: en
+  timeout_s: 30
+
+streams:
+  fps: 10                       # processed frames per second per camera
+  tile_width: 640               # dashboard tile resolution
+
+privacy:
+  blur_faces: true
+
+# Hailo-10H reference throughput for YOLOv8s (Hailo Model Zoo): used only for the "estimated UGen300 load" readout.
+hailo_reference:
+  model: "yolov8s"
+  fps_batch1: 166
+  fps_batch8: 252
+
+cameras: []
+
+zones:                          # display names; spoken rules may use either form
+  entrance:  {en: "Entrance",  zh: "入口"}
+  zone_a:    {en: "Zone A",    zh: "A區"}
+  zone_b:    {en: "Zone B",    zh: "B區"}
+  warehouse: {en: "Warehouse", zh: "倉庫"}
+  workshop:  {en: "Workshop",  zh: "工作坊"}
+  office:    {en: "Office",    zh: "辦公室"}
+
+rules_file: "@work/state-product/rules.json"
+events_db: "@work/state-product/events.db"
+snapshots_dir: "@work/state-product/snapshots"
+retention_days: 14              # alerts + snapshots older than this are deleted hourly; 0 / null keeps all
+
+# Rules loaded on first start (when rules_file does not exist yet): the hard-hat rule.
+default_rules:
+  - name: "Hard hat required on site"
+    type: no_helmet
+    cameras: ["*"]
+    zones_exclude: ["office"]
+    min_duration_s: 2.0
+    severity: high
+    message: "Person without a hard hat"

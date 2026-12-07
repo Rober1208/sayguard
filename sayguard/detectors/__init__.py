@@ -16,6 +16,14 @@ class Detector(Protocol):
         """One list of detections per input frame (BGR uint8, any size)."""
         ...
 
+    def status(self) -> dict:
+        """{"ok": bool, "code": str, "error": str | None, "retry_in_s": int | None}, with "code" one of
+        sayguard.codes.CODES (docs/INTERFACES.md, section 6). A backend may add fields ("holder" while busy)."""
+        ...
+
+    def close(self) -> None:
+        ...
+
 
 def make_detector(cfg: dict) -> Detector:
     from ..config import resolve
@@ -26,5 +34,7 @@ def make_detector(cfg: dict) -> Detector:
                                    classes=d.get("classes"), name=d.get("name"))
     if d["backend"] == "hailo":
         from .hailo_backend import HailoDetector
-        return HailoDetector(str(resolve(d["hef"])), conf=d["conf"], labels=d.get("labels"))
+        return HailoDetector(str(resolve(d["hef"])), conf=d["conf"], labels=d.get("labels"),
+                             batch_size=d.get("batch_size", 8), timeout_ms=d.get("timeout_ms", 10000),
+                             group_id=(cfg.get("chip") or {}).get("group_id"))   # the VDevice group (INTERFACES, section 8)
     raise ValueError(f"unknown detector backend {d['backend']}")

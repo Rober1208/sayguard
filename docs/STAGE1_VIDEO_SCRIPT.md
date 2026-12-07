@@ -1,8 +1,8 @@
-English | [繁體中文](DEMO_SCRIPT.zh-TW.md)
+English | [繁體中文](STAGE1_VIDEO_SCRIPT.zh-TW.md)
 
 # 3-minute demo video: script and shot list (Stage I)
 
-This was the recording plan. The published video (https://youtu.be/SH1x9OGXXZQ) follows it
+This was the recording plan of the Stage I video, kept as a record. The published video (https://youtu.be/SH1x9OGXXZQ) follows it
 loosely; its chapters are in the video description. The 2:31 narration was written before the
 warehouse detector was compiled: both detectors now have Hailo-10H HEFs, and in Hailo's INT8
 emulator the warehouse model scores 0.947 mAP50, the same as float (960×960; 0.951 at 544×960,

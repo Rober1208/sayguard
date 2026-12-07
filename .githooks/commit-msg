@@ -1,0 +1,5 @@
+#!/bin/sh
+# 在 commit 訊息加上「Agent: 名字」，GitHub 上才分得出是哪個 agent 做的
+. "$(dirname "$0")/_python.sh" || exit 0
+"$PY" "$(git rev-parse --show-toplevel)/tools/team.py" hook commit-msg "$1"
+exit 0

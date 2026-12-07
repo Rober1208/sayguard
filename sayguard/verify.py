@@ -8,9 +8,12 @@ generative model at all:
 
   clip_probe  CLIP ViT-B/32 image encoder (frozen) + a 2x512 linear head trained on site
               crops (scripts/train_probe.py).  ~14 ms per alert on the PC GPU, one crop at a
-              time (docs/results/probe_train.json); on the UGen300 the
-              encoder is the Model Zoo clip_vit_b_32_image_encoder HEF and the head is one
-              host-side matrix multiply.  Same weights file as YOLO-World's text encoder.
+              time (docs/results/probe_train.json).  Same weights file as YOLO-World's text
+              encoder.
+  clip_hailo  The same check without PyTorch: the image encoder is the CLIP HEF of
+              hailo/build_clip.py (A4) on the UGen300, shared with the detector through
+              ChipSession, and the 2x512 head is one host-side matrix multiply.  The crop gets
+              CLIP's own resize and center crop (Pillow, numpy); the HEF normalizes on the chip.
   vlm         Qwen2-VL-2B-Instruct asked the same question in words (Hailo GenAI zoo).
               Kept as an option; on the same crops it was less accurate and, one crop at a
               time, ~12x slower (160 ms; docs/results/yesno_check.json).
@@ -23,6 +26,7 @@ from __future__ import annotations
 
 import gc
 import logging
+import math
 import queue
 import re
 import sys
@@ -34,6 +38,8 @@ from typing import TYPE_CHECKING, Protocol
 import numpy as np
 from PIL import Image
 
+from . import codes
+from .chip_session import ChipRunError, ChipUnavailable
 from .resources import IMPORT_LOCK, ResourceError, require
 from .types import Event
 
@@ -44,6 +50,11 @@ log = logging.getLogger("sayguard.verify")
 
 QUEUE_MAX = 32
 RETRY_S = 120.0
+
+# The state names the dashboard reads, and the status code each one shows as (docs/INTERFACES.md, section 6).
+# "unavailable" is the one that depends on why the load failed: codes.for_load_error picks the code.
+_STATE_CODE = {"idle": codes.IDLE, "disabled": codes.DISABLED, "loading": codes.LOADING, "ready": codes.OK,
+               "unavailable": codes.ERROR}
 
 _YES = {"yes", "yeah", "yep", "y", "true", "wearing"}
 _NO = {"no", "nope", "n", "not", "false", "none"}
@@ -117,7 +128,9 @@ class ClipProbeBackend:
 
     def load(self) -> None:
         if not Path(self.probe_path).is_file():
-            raise FileNotFoundError(f"no probe at {self.probe_path} (run scripts/train_probe.py)")
+            # a colon after the path, not a "/" in the same clause: codes.scrub_paths would take "scripts/" for the
+            # end of the path and leave "train_probe.py)" instead of the file name
+            raise FileNotFoundError(f"no probe at {self.probe_path}: run scripts/train_probe.py")
         probe = LinearProbe.load(self.probe_path)   # cheap: a bad file fails before the 354 MB encoder loads
         self.load_encoder()
         self._probe = probe
@@ -155,6 +168,190 @@ class ClipProbeBackend:
     def unload(self) -> None:
         self._model = self._preprocess = self._probe = None
         self.device = None
+
+
+# ------------------------------------------------------------------- CLIP on the UGen300
+CLIP_SIZE = 224                 # the HEF's input: 224x224x3 uint8 RGB
+CLIP_DIM = 512
+HAILO_TIMEOUT_MS = 10000        # one crop; the scheduler may first finish a detector batch
+
+
+def clip_pixels(crop_bgr: np.ndarray, size: int = CLIP_SIZE) -> np.ndarray:
+    """What ClipProbeBackend feeds CLIP, before ToTensor and Normalize: uint8 RGB, size x size.
+
+    clip.load()'s preprocess is torchvision's Resize(size, BICUBIC) on a PIL image (the shorter side becomes
+    `size`, the longer int(size * long / short)), then CenterCrop(size) (offsets rounded), then convert("RGB").
+    Pillow does the resize here too, because the pixels must be the same: OpenCV's INTER_CUBIC does not smooth
+    when it shrinks, and torchvision hands a PIL image to Pillow's own bicubic resize. The two normalization steps
+    are left to the HEF, which normalizes on the chip (the Model Zoo model script; hailo/clip_probe_int8.py
+    dumps its calibration crops the same way)."""
+    img = bgr_to_pil(crop_bgr)
+    w, h = img.size
+    if w <= h:
+        nw, nh = size, int(size * h / w)
+    else:
+        nw, nh = int(size * w / h), size
+    if (nw, nh) != (w, h):
+        img = img.resize((nw, nh), Image.BICUBIC)
+    top, left = int(round((nh - size) / 2.0)), int(round((nw - size) / 2.0))
+    px = np.asarray(img.convert("RGB"))
+    # a copy: np.asarray of a PIL image is read-only, and HailoRT's set_buffer refuses a buffer it cannot write
+    return np.array(px[top:top + size, left:left + size], dtype=np.uint8, order="C", copy=True)
+
+
+def _clip_build(hef_path: str):
+    """ChipSession build function for the CLIP HEF (a closure over the path: the session keeps it, not the backend)."""
+
+    def build(vdevice):
+        from hailo_platform import FormatType
+
+        if not Path(hef_path).is_file():
+            raise FileNotFoundError(f"no CLIP HEF at {hef_path}")
+        model = vdevice.create_infer_model(hef_path)
+        shape = tuple(model.input().shape)
+        if shape != (CLIP_SIZE, CLIP_SIZE, 3):
+            # not the CLIP image encoder (the helmet detector's HEF, say): refuse it rather than feed it crops
+            raise ValueError(f"{Path(hef_path).name}: input {shape}, expected ({CLIP_SIZE}, {CLIP_SIZE}, 3)")
+        model.set_batch_size(1)
+        model.output().set_format_type(FormatType.FLOAT32)      # HailoRT dequantizes the 512 features
+        return model, model.configure()
+
+    return build
+
+
+def _clip_release(built) -> None:
+    _model, configured = built
+    configured.__exit__(None, None, None)
+
+
+class ClipHailoBackend:
+    """clip_probe without PyTorch: the CLIP image encoder runs on the UGen300 (the HEF of hailo/build_clip.py)
+    through ChipSession, next to the detector; the head is the same LinearProbe file.
+
+    load() reads the head and attaches to the session (the first check of a run). A chip that is not there, busy
+    or reopening does not make load() fail: judge() raises ChipUnavailable, the alert stays unchecked, and the
+    next alert tries again (the session reopens the chip by itself). status() says what the chip is doing."""
+
+    label = "CLIP probe (UGen300)"
+
+    def __init__(self, hef_path: str, probe_path: str, timeout_ms: int = HAILO_TIMEOUT_MS):
+        self.hef_path, self.probe_path, self.timeout_ms = hef_path, probe_path, int(timeout_ms)
+        self.device: str | None = None
+        self._probe: LinearProbe | None = None
+        self._handle = None
+        self._lock = threading.Lock()
+        self._closed = False
+
+    def load(self) -> None:
+        if self._closed:
+            raise RuntimeError("the verifier is stopped")
+        if not Path(self.probe_path).is_file():
+            # the colon: see ClipProbeBackend.load
+            raise FileNotFoundError(f"no probe at {self.probe_path}: run scripts/train_probe.py")
+        probe = LinearProbe.load(self.probe_path)
+        if probe.W.shape != (2, CLIP_DIM):
+            raise ValueError(f"probe has shape {probe.W.shape}, expected (2, {CLIP_DIM})")
+        handle = self._attach()
+        with self._lock:
+            closed = self._closed
+            if not closed:
+                self._handle, self._probe = handle, probe
+        if closed:          # stop() came while the chip was opening: let go of it at once (INTERFACES section 8)
+            handle.close()
+            raise RuntimeError("the verifier is stopped")
+        self.device = "hailo"
+
+    def _attach(self):
+        if not Path(self.hef_path).is_file():
+            raise FileNotFoundError(f"no CLIP HEF at {self.hef_path}")
+        import hailo_platform  # noqa: F401  (ImportError: HailoRT is not installed -> no_runtime)
+
+        from .chip_session import get_session
+
+        # group_id None: the detector, built first, has given chip.group_id to the session already
+        return get_session().attach("verifier", _clip_build(self.hef_path), _clip_release)
+
+    def load_encoder(self) -> None:
+        """The image encoder alone, without a head (scripts/train_probe.py --backend hailo trains the head on its
+        features). judge() still needs load()."""
+        if self._closed:
+            raise RuntimeError("the verifier is stopped")
+        handle = self._attach()
+        with self._lock:
+            self._handle = handle
+        self.device = "hailo"
+
+    def embed(self, crops_bgr) -> np.ndarray:
+        """Raw 512-d features (n, 512) of BGR crops, one chip run per crop exactly as judge() does it."""
+        handle = self._handle
+        if handle is None:
+            raise RuntimeError("CLIP on the UGen300 is not loaded")
+        feats = [handle.run(lambda built, px=clip_pixels(c): self._encode(built, px)) for c in crops_bgr]
+        return np.stack(feats) if feats else np.zeros((0, CLIP_DIM), np.float32)
+
+    def judge(self, crop_bgr: np.ndarray) -> tuple[bool | None, str]:
+        handle, probe = self._handle, self._probe
+        if handle is None or probe is None:
+            raise RuntimeError("CLIP on the UGen300 is not loaded")
+        px = clip_pixels(crop_bgr)
+        feat = handle.run(lambda built: self._encode(built, px))     # ChipUnavailable passes through
+        p = float(probe.prob_wearing(feat[None])[0])
+        return p >= 0.5, f"p(hard hat)={p:.2f}"
+
+    def _encode(self, built, px: np.ndarray) -> np.ndarray:
+        """The raw 512-d feature of one crop. Inside handle.run(): nothing here may outlive the run."""
+        model, configured = built
+        try:
+            bindings = configured.create_bindings()
+            bindings.input().set_buffer(px)
+            out = np.full(model.output().shape, np.nan, np.float32)
+            bindings.output().set_buffer(out)
+            # The synchronous run: on a CLIP HEF run_async() with a completion callback aborted the process
+            # (A4, HailoRT 5.3.2, cause not found). run() does not report a failed job (only its own timeout),
+            # so the output is checked instead: a feature that is not all finite, or all zero, was not written.
+            configured.run([bindings], self.timeout_ms)
+            if not np.isfinite(out).all() or not out.any():
+                raise RuntimeError("HailoRT finished the CLIP run without writing a feature")
+        except Exception as e:
+            raise ChipRunError(e) from e
+        return out.reshape(-1).copy()
+
+    def status(self) -> dict | None:
+        """{code, error, retry_in_s[, holder]} of the chip and of this model on it; None before load()."""
+        handle = self._handle
+        if handle is None:
+            return None
+        from . import chip_session
+
+        session = handle._session
+        st = handle._build_st if handle._build_st.code != codes.OK else session._st
+        code, error, held = st.code, st.error, st.holder
+        now = chip_session._get_time().monotonic()
+        if st.expiry is not None and now > st.expiry[0]:
+            code, error, held = st.expiry[1:]
+        if code == codes.DISABLED:          # the session is not open (between a release and the next run)
+            return None
+        retry = None
+        if error and code not in (codes.NO_MODEL, codes.NO_RUNTIME):    # those wait for the next load
+            due = handle._next_build if handle._build_st.code != codes.OK else session._next_open
+            retry = round(max(0.0, due - now)) if due != math.inf else None
+        s = {"code": code, "error": error, "retry_in_s": retry}
+        if code == codes.BUSY and held:
+            s["holder"] = dict(held)
+        return s
+
+    def unload(self) -> None:
+        with self._lock:
+            handle, self._handle, self._probe = self._handle, None, None
+        self.device = None
+        if handle is not None:
+            handle.close()
+
+    def close(self) -> None:
+        """For Verifier.stop(): unload, and a load still opening the chip closes its handle when it ends."""
+        with self._lock:
+            self._closed = True
+        self.unload()
 
 
 # --------------------------------------------------------------------------------- VLM
@@ -230,7 +427,10 @@ def make_backend(vcfg: dict, resolve) -> Backend:
     if kind == "clip_probe":
         return ClipProbeBackend(str(resolve(vcfg.get("clip", "@work/models/clip/ViT-B-32.pt"))),
                                 str(resolve(vcfg.get("probe", "@work/models/helmet_probe.npz"))))
-    raise ValueError(f"unknown verifier backend {kind!r} (clip_probe | vlm)")
+    if kind == "clip_hailo":
+        return ClipHailoBackend(str(resolve(vcfg.get("hef", "@work/models/clip_vit_b_32.hef"))),
+                                str(resolve(vcfg.get("probe", "@work/models/helmet_probe.npz"))))
+    raise ValueError(f"unknown verifier backend {kind!r} (clip_probe | clip_hailo | vlm)")
 
 
 # ------------------------------------------------------------------------------ worker
@@ -244,6 +444,7 @@ class Verifier:
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
         self._state = "idle" if enabled else "disabled"
+        self._code = _STATE_CODE[self._state]
         self._reason = "" if enabled else "disabled in config"
         self._fail_ts = 0.0
         self._ready = False
@@ -269,6 +470,14 @@ class Verifier:
             pass
         if self._thread is not None:
             self._thread.join(timeout=2.0)
+        # A backend on the chip holds a ChipSession handle: Pipeline.stop() (a rebuild) lets go of it here. A load
+        # still opening the chip in the worker closes its handle when it ends (ClipHailoBackend.close).
+        close = getattr(self.backend, "close", None)
+        if callable(close):
+            try:
+                close()
+            except Exception:
+                log.exception("%s: closing the backend failed", self.label)
 
     def submit(self, ev: Event, crop_bgr: np.ndarray) -> None:
         if not self.enabled:
@@ -281,12 +490,31 @@ class Verifier:
 
     def status(self) -> dict:
         with self._lock:
-            return {"state": self._state, "reason": self._reason, "queue": self._q.qsize(),
-                    "backend": self.label,
-                    "checked": self._checked, "confirmed": self._confirmed,
-                    "false_alarms": self._false_alarms,
-                    "avg_ms": round(self._total_ms / self._checked, 1) if self._checked else 0.0,
-                    "device": self.backend.device}
+            failed = self._state == "unavailable"
+            retry = max(0, round(RETRY_S - (time.time() - self._fail_ts))) if failed else None
+            s = {"state": self._state, "ok": self._code in codes.USABLE, "code": self._code,
+                 "error": codes.scrub_paths(self._reason) if failed else None, "retry_in_s": retry,
+                 "reason": codes.scrub_paths(self._reason), "queue": self._q.qsize(),
+                 "backend": self.label,
+                 "checked": self._checked, "confirmed": self._confirmed,
+                 "false_alarms": self._false_alarms,
+                 "avg_ms": round(self._total_ms / self._checked, 1) if self._checked else 0.0,
+                 "device": self.backend.device}
+        # loaded, but on a chip that is unplugged, busy or reopening: the chip's code (clip_hailo), not "ok"
+        live = getattr(self.backend, "status", None)
+        if s["state"] == "ready" and callable(live):
+            try:
+                chip = live()
+            except Exception:
+                log.exception("%s: reading the chip status failed", self.label)
+                chip = None
+            if chip and chip.get("code") not in (None, codes.OK):
+                err = chip.get("error")
+                s.update(ok=chip["code"] in codes.USABLE, code=chip["code"], error=err,
+                         retry_in_s=chip.get("retry_in_s"), reason=err or "")
+                if chip.get("holder"):
+                    s["holder"] = chip["holder"]
+        return s
 
     # ---------------------------------------------------------------- worker
     def _run(self) -> None:
@@ -316,7 +544,11 @@ class Verifier:
             self._mark(ev.id, None, f"{L} skipped: {self._reason}")
             return
         t0 = time.perf_counter()
-        wearing, detail = self.backend.judge(crop)
+        try:
+            wearing, detail = self.backend.judge(crop)
+        except ChipUnavailable as e:        # clip_hailo: the chip is unplugged, busy or reopening; the next alert retries
+            self._mark(ev.id, None, f"{L} skipped: UGen300 {e.code}")
+            return
         ms = (time.perf_counter() - t0) * 1000
         with self._lock:
             self._checked += 1
@@ -338,9 +570,10 @@ class Verifier:
         except Exception:
             log.exception("could not store verdict for %s", event_id)
 
-    def _set_state(self, state: str, reason: str = "") -> None:
+    def _set_state(self, state: str, reason: str = "", code: str | None = None) -> None:
         with self._lock:
             self._state, self._reason = state, reason
+            self._code = code or _STATE_CODE[state]
 
     # ----------------------------------------------------------------- model
     def _ensure_model(self) -> bool:
@@ -350,17 +583,19 @@ class Verifier:
             return False
         self._set_state("loading")
         reason: str | None = None
+        code = codes.ERROR
         try:
             self.backend.load()
         except Exception as e:  # missing weights, no memory, driver trouble: alerts stay unchecked
             reason = str(e) if isinstance(e, ResourceError) else f"{type(e).__name__}: {e}"
+            code = codes.for_load_error(e)      # no_runtime (torch/clip missing), no_model (probe/weights), else error
         if reason is not None:
             # Clean up only once the handler has exited: inside it e.__traceback__ still pins the
             # frames of load/from_pretrained and with them the half-loaded model, so gc and
             # empty_cache freed nothing and GBs of VRAM stayed reserved for every later retry.
             self._fail_ts = time.time()
             self.backend.unload()
-            self._set_state("unavailable", reason[:200])
+            self._set_state("unavailable", codes.scrub_paths(reason)[:200], code)      # scrub, then cut: see scrub_paths
             log.warning("%s unavailable: %s", self.label, reason)
             self._release_partial()
             return False

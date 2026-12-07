@@ -1,0 +1,110 @@
+# 12/19 demo, warehouse mode (B16, #53), on demo laptop 2 with the UGen300 (docs/DEMO_CHECKLIST.md).  Recorded
+# footage: twelve synchronized, calibrated cameras of one warehouse, fused on its floor plan (each worker counted
+# once).  Every camera is a file on this laptop, so the cable to laptop 1 plays no part here.
+#
+# Scene: NVIDIA PhysicalAI-SmartSpaces, MTMC_Tracking_2026, train/Warehouse_009 (synthetic, CC BY 4.0), the
+# development scene of configs/eval/warehouse_009.yaml, whose calibration, floor plan and zones this file reuses.
+# Not Warehouse_010: that is a held-out test scene, and settings tuned while watching the demo must not be tuned on
+# test data (lead, #53).  W009 has no forklift in view, so the rules below are about zones and people.
+# Prepare once (on a PC with internet), then copy the folders to laptop 2 (the USB stick, C10):
+#   python scripts/fetch_smartspaces.py train/Warehouse_009
+#   python scripts/make_site_streams.py train/Warehouse_009
+#   -> @work/datasets/smartspaces/train/Warehouse_009/{calibration.json, map.png}, @work/videos/site/Warehouse_009/*.mp4
+#
+# Models: the site detector A6 chose (#21), site_yolov8s_r544.hef (544x960), on the chip; the language model and
+# speech on the chip as in configs/product.yaml; no open vocabulary (it needs PyTorch, which laptop 2 does not have);
+# no hard-hat check (site mode has no hard-hat rule).  c1's `tools/demo/provision_laptop2.ps1 -Step Mode -Mode
+# warehouse` (C10, #52) points the SayGuard service at this file.
+
+local_file: "@work/state-demo_warehouse/local.yaml"
+
+site_name: "Warehouse 009 (synthetic, NVIDIA PhysicalAI-SmartSpaces)"
+
+site:
+  calibration: "@work/datasets/smartspaces/train/Warehouse_009/calibration.json"
+  plan: "@work/datasets/smartspaces/train/Warehouse_009/map.png"
+  zone: warehouse
+  plan_width: 960
+
+# The chip's numbers are never shown to others (AGENTS.md section 8, item 9).
+dashboard:
+  chip_numbers: hide
+
+detector:
+  backend: hailo
+  name: "YOLOv8s-site"
+  hef: "@work/models/site_yolov8s_r544.hef"    # A6's choice (#21): 544x960, 4 contexts
+  labels: [person, forklift, pallet_truck, transporter, mobile_robot, humanoid_robot]   # class order of the HEF
+  imgsz: 960                    # the hailo backend takes its input size from the HEF
+  conf: 0.25
+
+open_vocab:
+  enabled: false
+
+llm:
+  backend: hailo
+  hef: "@work/models/genai/Qwen2.5-1.5B-Instruct.hef"
+  model: "qwen2.5:1.5b"
+  timeout_s: 60
+
+asr:
+  backend: hailo
+  hef: "@work/models/genai/Whisper-Small.hef"
+  language: en
+  timeout_s: 30
+
+verifier:
+  enabled: false
+
+streams:
+  fps: 10                       # the synced streams are every 3rd source frame (30 fps -> 10 fps)
+  tile_width: 640
+
+privacy:
+  blur_faces: true
+
+cameras:
+  - {id: cam00, calib: Camera_0000, name: "Camera 00", zone: warehouse, source: "@work/videos/site/Warehouse_009/Camera_0000.mp4"}
+  - {id: cam01, calib: Camera_0001, name: "Camera 01", zone: warehouse, source: "@work/videos/site/Warehouse_009/Camera_0001.mp4"}
+  - {id: cam02, calib: Camera_0002, name: "Camera 02", zone: warehouse, source: "@work/videos/site/Warehouse_009/Camera_0002.mp4"}
+  - {id: cam03, calib: Camera_0003, name: "Camera 03", zone: warehouse, source: "@work/videos/site/Warehouse_009/Camera_0003.mp4"}
+  - {id: cam04, calib: Camera_0004, name: "Camera 04", zone: warehouse, source: "@work/videos/site/Warehouse_009/Camera_0004.mp4"}
+  - {id: cam05, calib: Camera_0005, name: "Camera 05", zone: warehouse, source: "@work/videos/site/Warehouse_009/Camera_0005.mp4"}
+  - {id: cam06, calib: Camera_0006, name: "Camera 06", zone: warehouse, source: "@work/videos/site/Warehouse_009/Camera_0006.mp4"}
+  - {id: cam07, calib: Camera_0007, name: "Camera 07", zone: warehouse, source: "@work/videos/site/Warehouse_009/Camera_0007.mp4"}
+  - {id: cam08, calib: Camera_0008, name: "Camera 08", zone: warehouse, source: "@work/videos/site/Warehouse_009/Camera_0008.mp4"}
+  - {id: cam09, calib: Camera_0009, name: "Camera 09", zone: warehouse, source: "@work/videos/site/Warehouse_009/Camera_0009.mp4"}
+  - {id: cam10, calib: Camera_0010, name: "Camera 10", zone: warehouse, source: "@work/videos/site/Warehouse_009/Camera_0010.mp4"}
+  - {id: cam11, calib: Camera_0011, name: "Camera 11", zone: warehouse, source: "@work/videos/site/Warehouse_009/Camera_0011.mp4"}
+
+# The zones of configs/eval/warehouse_009.yaml (map.png pixels), drawn by a reviewer who had not seen any result.
+zones:
+  north_walkway: {en: "North cross walkway", zh: "北側橫向走道", plan_polygon: [[575, 420], [1340, 420], [1340, 524], [575, 524]]}
+  north_door: {en: "North wall door", zh: "北牆門口", plan_polygon: [[910, 80], [1003, 80], [1003, 180], [910, 180]]}
+  fenced_staging: {en: "Fenced pallet staging area", zh: "圍欄棧板暫存區", plan_polygon: [[710, 533], [1340, 533], [1340, 935], [710, 935]]}
+  pallet_block: {en: "North-east pallet stack", zh: "東北棧板堆放區", plan_polygon: [[1150, 230], [1310, 230], [1310, 412], [1150, 412]]}
+  warehouse: {en: "Warehouse", zh: "倉庫"}
+
+rules_file: "@work/state-demo_warehouse/rules.json"
+events_db: "@work/state-demo_warehouse/events.db"
+snapshots_dir: "@work/state-demo_warehouse/snapshots"
+retention_days: 14
+
+# Example sentences under "Say a rule" (site mode watches floor zones, not hard hats); every one is all-day.
+examples:
+  - "Tell me if anyone enters the north wall door"
+  - "Warn me if more than 3 people are in the fenced pallet staging area"
+  - "北牆門口有人就通知我"
+  - "北側橫向走道有人停留超過5秒就通知我"
+
+# Loaded on the first start (when rules_file does not exist yet).  Demo settings: change them on the dashboard
+# while watching this scene (a development scene, so that is allowed).
+default_rules:
+  - name: "No standing in the north cross walkway"
+    type: person_present
+    cameras: ["*"]
+    zones: ["north_walkway"]
+    min_duration_s: 5.0
+    cooldown_s: 60.0
+    severity: medium
+    message: "Worker standing in the north cross walkway"

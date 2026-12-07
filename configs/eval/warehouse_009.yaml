@@ -20,9 +20,9 @@ detector:
   backend: ultralytics
   name: "YOLOv8s-site"
   weights: "@work/models/site_yolov8s.pt"
-  hef: "@work/models/site_yolov8s.hef"
+  hef: "@work/models/site_yolov8s_r544.hef"    # 544x960, 4 contexts. Spec: 10 FPS per camera for 12 cameras; at 15 FPS there is no margin (chip inference only)
   labels: [person, forklift, pallet_truck, transporter, mobile_robot, humanoid_robot]
-  imgsz: 960
+  imgsz: 960                      # PC prototype (ultralytics) input size; the hailo backend takes its size from the HEF (544x960). The dashboard load estimate also reads this and reports 'not comparable' to the 640 reference
   conf: 0.25
   half: true
 

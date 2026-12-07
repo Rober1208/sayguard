@@ -1,8 +1,8 @@
 """Natural language (Mandarin or English) -> Rule.
 
-The small on-device LLM (Qwen2.5-1.5B on Ollama / hailo-ollama) proposes a rule as
-JSON; a deterministic extractor then checks it.  Anything the sentence states
-explicitly (numbers, distances, times, the object word, the rule type keywords)
+Qwen2.5-1.5B drafts rule JSON through Ollama on the PC or through HailoRT GenAI
+in the SayGuard process on the UGen300. A deterministic extractor checks it.
+Anything the sentence states explicitly (numbers, distances, times, the object word, the rule type keywords)
 overrides the LLM when the two disagree, and the result is shown to the user for
 confirmation before it is activated.  Without an LLM the extractor alone is used.
 """
@@ -22,7 +22,8 @@ from .model import RULE_TYPES, Rule
 OBJECTS: list[tuple[str, str, str]] = [
     # (regex, english class, zh display); first match wins, so longer names come first
     # site-detector classes (site mode); before "pallet" and "truck"
-    (r"托板車|托板车|拖板車|拖板车|油壓車|油压车|pallet ?(truck|jack)s?", "pallet_truck", "托板車"),
+    # 棧板車 is what Taiwan calls it most; without it "棧板" below makes it a pallet, which the site detector does not find
+    (r"棧板車|栈板车|托板車|托板车|拖板車|拖板车|油壓車|油压车|pallet ?(truck|jack)s?", "pallet_truck", "托板車"),
     (r"人形機器人|人形机器人|humanoid( ?robot)?s?", "humanoid_robot", "人形機器人"),
     (r"移動機器人|移动机器人|自主移動機器人|搬運機器人|搬运机器人|自走車|自走车|(?<![a-z])amrs?(?![a-z])|mobile ?robots?",
      "mobile_robot", "移動機器人"),
@@ -152,6 +153,7 @@ class Evidence:
     cameras: list[str] = field(default_factory=list)
     zones: list[str] = field(default_factory=list)
     time_error: str | None = None     # a time the sentence gives that is no time of day ("25點")
+    shift_error: tuple[str, str] | None = None   # (kind, words): a shift it cannot use (B12, _shift_window)
 
 
 @lru_cache(maxsize=1)
@@ -207,6 +209,28 @@ def _name_pattern(name: str) -> str:
     out += re.escape(n[i:])
     out = out.replace(r"\ ", r"[\s-]*").replace("區", "[區区]")
     return out + ("(?:[區区])?" if optional_qu else "")
+
+
+def name_in(name: str, text: str) -> bool:
+    """Would the parser find `name` in `text` (as it finds a zone or shift name in a sentence)?"""
+    name, text = str(name or "").strip(), str(text or "").strip()
+    return bool(name and text) and re.search(_name_pattern(name), _fold(_norm(text)), re.I) is not None
+
+
+def names_overlap(a: str, b: str) -> bool:
+    """Would the parser find one of two names inside the other (B12: a zone name and a shift name must not)?  Matched
+    as names are in a sentence: traditional and simplified, full width, spaces, a trailing 區 left out."""
+    a, b = str(a or "").strip(), str(b or "").strip()
+    if not a or not b:
+        return False
+    return (re.search(_name_pattern(a), _fold(_norm(b)), re.I) is not None
+            or re.search(_name_pattern(b), _fold(_norm(a)), re.I) is not None)
+
+
+def names_a_time(text: str) -> bool:
+    """Does the parser read a time out of this text on its own (夜間, 下班後, "after hours", 10點以後)?  B12: such a word
+    in a zone name would give every rule about that zone a time window."""
+    return _time_window(_norm(str(text or ""))) is not None
 
 
 # "3號走道" / "3號門" name a place, not camera 3: a bare N號 is a camera only when no place noun follows
@@ -265,7 +289,326 @@ def _ampm(s: str | None) -> str:
     return re.sub(r"[.\s]", "", s or "").lower()
 
 
-def _time_window(text: str) -> dict | None:
+# Words that name a shift, configured or not (小夜班, 大夜班, 白班, "graveyard shift"): one the site does not have is
+# reported, never taken for the nearest configured one.  Not 上班 / 下班 / 加班 / 值班, nor 班表 / 班長 / 班機.
+SHIFT_WORD_ZH = re.compile(r"(?:(?:週|周|星期)[一二三四五六日天]|[大小深半早中晚夜白日午]{1,2}|[早中晚夜白日][天間间]|[上下]午"
+                           r"|[甲乙丙丁]|第[一二三四五六1-6])班(?![表长長级級机機次])"
+                           r"|[大小]夜(?![間间裡里晚班燈灯])")
+SHIFT_WORD_EN = re.compile(r"(?<![A-Za-z0-9])(?:(?:late|early)[\s-]+night|overnight|day|night|evening|morning|afternoon|"
+                           r"graveyard|swing|late|early|first|second|third|1st|2nd|3rd|[4-9]th|am|pm)[\s-]+shifts?(?![A-Za-z])"
+                           r"|(?<![A-Za-z])(?:on|working)\s+(?:nights|lates|earlies)(?![A-Za-z])", re.I)
+# "day and evening shifts": two shifts, the first without its own "shift"
+SHIFT_PAIR_EN = re.compile(r"(?<![A-Za-z])(?:day|night|evening|morning|afternoon|graveyard|swing|late|early)\s*"
+                           r"(?:,|and|or|&|/)\s*(?:the\s+)?(?:day|night|evening|morning|afternoon|graveyard|swing|late|early)"
+                           r"[\s-]+shifts?(?![A-Za-z])", re.I)
+# 日夜班 / 早中班 / 早、中班 / 中夜班: two shifts in one word (compared in the code: the two characters must differ).  Not
+# 大夜班 / 小夜班, and not 今晚夜班 / 平日夜班 / 假日早班 / 本日早班 / 工作日夜班 (晚 and 日 there belong to the day)
+SHIFT_PAIR_ZH = re.compile(r"(?<![今昨明傍每当當平假週周節节本隔作這这整次期拜翌其0-9])([早中晚夜日白])\s*[、,，/和与與及跟或]?\s*([早中晚夜日白])班")
+# A shift name used as an edge ("夜班結束後", "早班下班後", "下夜班", "after the night shift", "once the day shift is over")
+# is no time window of its own: reported, never turned into the shift's window, which would be the opposite of what was
+# said.  後門 / 前面 / 後勤 / 前往 are not edges (後段 / 後半段, a part of the shift, is reported below: round 14).
+SHIFT_EDGE_ZH_AFTER = re.compile(r"\s*(?:(?:一\s*)?(?:結束|结束|開始|开始|下班|收工|完了|做完|走了|交班|换班|換班)"
+                                 r"(?:了)?(?:以後|以后|之後|之后|以前|之前|[後后]|前)?"
+                                 r"|以後|以后|之後|之后|以前|之前|[後后](?![門门面方院段半勤])|前(?![門门面方院台段半往]))")
+# A shift name as a person or a group ("夜班主管", "the night shift supervisor", "夜班班長說") or as another thing (早班車,
+# the early bus): who or what, not when.  Such a mention gives no window and no problem.  After a verb of telling
+# ("通知夜班", "tell the night shift") it is who gets the alert, which a rule cannot choose yet: a time problem.
+SHIFT_ROLE_ZH_AFTER = re.compile(r"\s*(?:主管|班長|班长|組長|组长|領班|领班|經理|经理|負責人|负责人|主任|幹部|干部|車|车)")
+SHIFT_ROLE_EN_AFTER = re.compile(r"\s+(?:supervisors?|managers?|leads?|leaders?|foremen|foreman|bosses|boss|chiefs?|bus|buses)\b",
+                                 re.I)
+SHIFT_ROLE_ZH_BEFORE = re.compile(r"(?:通知|告訴|告诉|提醒|傳給|传给|發給|发给|轉給|转给|交給|交给|打給|打给|叫|找)\s*$")
+SHIFT_ROLE_EN_BEFORE = re.compile(r"(?:alert|tell|notify|warn|inform|call|message|page|remind|text|email)\s+(?:the\s+)?$",
+                                  re.I)
+# 下夜班 is coming off the night shift, but 樓下 / 以下 / 底下 / 地下 / 一下 end in 下 too
+SHIFT_EDGE_ZH_OFF = re.compile(r"(?<![樓楼以底地其如在零一剩意留寫写記记放按看])下\s*$")
+SHIFT_EDGE_EN_BEFORE = re.compile(r"(?:after|before|until|till|prior\s+to|ahead\s+of|following|post|late\s+in|"
+                                  r"(?:the\s+)?(?:start|end|beginning|close)\s+of|"
+                                  r"(?:the\s+)?(?:first|last|final|second)\s+(?:\w+\s+)?(?:hours?|minutes?|half)\s+of)"
+                                  r"\s+(?:the\s+|a\s+)?$", re.I)
+SHIFT_EDGE_EN_AFTER = re.compile(r"(?:'s\s+(?:first|last|final|second)\b|\s+(?:ends?|ended|ending|starts?|started|starting|begins?|beginning|change|changeover|"
+                                 r"handover|finish(?:es|ed)?|(?:is|are|has|have)\s+(?:over|done|finished|ended|gone)|"
+                                 r"goes\s+home|go\s+home|leaves?|left|clocks?\s+(?:out|off)|clocked\s+(?:out|off)|"
+                                 r"(?:is|are)\s+(?:off|not\s+working)|(?:is|are)n'?t\s+working|"
+                                 r"(?:has|have)n'?t\s+(?:started|begun)|(?:has|have)\s+not\s+(?:started|begun))\b)", re.I)
+# A shift left out ("除了夜班以外", "非夜班", "沒有夜班的時候", "except on the night shift", "when there is no night shift"):
+# the opposite window, so reported too
+SHIFT_NOT_ZH_BEFORE = re.compile(r"(?:除了|(?<![清排去刪删解免])除|非|不是|不在|不含|不包括|排除|沒有|没有|沒|没)\s*(?:在\s*)?$")
+# not 不要 alone: 「夜班不要有人進入A區」 is a night-shift rule; 「夜班不要管」, 「夜班時段以外」 and a closing 「夜班不用」 /
+# 「夜班就不用了」 leave the shift out (「夜班不用戴…」 does not)
+SHIFT_NOT_ZH_AFTER = re.compile(r"\s*(?:(?:時段|时段|時間|时间|的?時候|的?时候)?\s*(?:以外|之外|除外)|不用管|不用理|不用看|不要管"
+                                r"|(?:就\s*)?(?:不用|不需要|不必)(?=\s*(?:$|[了管理看，,。.!！]))|不算|不包括|不含)")
+SHIFT_NOT_EN_BEFORE = re.compile(r"(?:except|excluding|but\s+not|not|no|never|\w+n't|outside(?:\s+of)?|other\s+than|"
+                                 r"apart\s+from"
+                                 r"|unless(?:\s+(?:it'?s|it\s+is|during|on|in))?)\s+"
+                                 r"(?:on\s+|during\s+|in\s+|for\s+)?(?:the\s+|a\s+)?$", re.I)
+# The lists above are never complete (review round 10: 「夜班例外」, 「早班上班前」, "the night shift is exempt").  So also any
+# word of leaving out or of an edge in the few characters after a Chinese shift name (up to the next comma), or a word of
+# leaving out anywhere in an English sentence that names a shift, makes it a time problem: the owner picks the time on the
+# card, and the rule never gets the shift's own window when the words may say the opposite.
+SHIFT_CUE_SPAN = 8
+SHIFT_SCAN = 80                  # how far before and after a shift name the patterns look
+SHIFT_CUE_NOT_ZH = re.compile(r"例外|豁免|(?<![避以])免|不必|不需|不用|可以不|可不[用必戴]|算了|不算|除外|以外|之外"
+                              r"|[時时][間间段]外|不適用|不适用")
+SHIFT_CUE_EDGE_ZH = re.compile(r"開始|开始|開工|开工|結束|结束|完畢|完毕|過了|过了|[還还][沒没](?:開始|开始|到|上班|開工|开工)"
+                               r"|未開|未开|下班|收工|收班|散班|交班|換班|换班|交接|做完|走了|以前|之前"
+                               # an end time (round 14: 「夜班到凌晨2點」, 「夜班凌晨2點以前」 are not the whole shift)
+                               r"|到\s*(?:凌晨|早上|上午|中午|下午|晚上|半夜)?\s*[\d一二兩两三四五六七八九十]+\s*[點点時时:：]")
+# 前 / 後 only close to the name and before any place (round 11: 「夜班時有人進入A區後…」 is after entering, not after the
+# shift; 「早班上班前」, 「早班過後」, 「夜班最後一小時」 are about the shift).  A part of the shift (「夜班後半段」, 「夜班前半段」,
+# 「夜班後段」, 「夜班頭兩小時」) is no whole shift either (round 14)
+SHIFT_CUE_SPAN_NEAR = 4
+SHIFT_CUE_EDGE_ZH_NEAR = re.compile(r"(?<![門门然])[前後后](?![門门面方院勤往台])|[頭头]\s*[一二兩两三四五六七八九十\d]"
+                                    r"|[上下中末]\s*[半段]|尾[聲声]")
+SHIFT_CUE_NOT_ZH_NEAR = re.compile(r"^外(?![面套送賣卖勤出])")
+# English: an end time in the shift's clause ("on the night shift until 2 am", "before 2 am on the night shift")
+SHIFT_CUE_EDGE_EN = re.compile(r"(?<![A-Za-z])(?:until|till|before|up\s+to)\s+(?:\d|noon|midnight)", re.I)
+# English: a word of leaving out in the shift's own clause, before it ("not required in Zone A on the night shift",
+# "skip the night shift"), or right after it ("the night shift is exempt"); not in another clause (round 11: "…, ignore
+# forklifts" leaves out no shift)
+SHIFT_CUE_NOT_EN = re.compile(r"(?<![A-Za-z])(?:exempt(?:ed)?|skip(?:s|ped|ping)?|ignor(?:e|es|ed|ing)|"
+                              r"(?<!not\s)(?<!n't\s)optional|"
+                              r"not\s+(?:required|needed|necessary)|(?:is|are)n'?t\s+(?:required|needed|necessary)|"
+                              r"(?:no|don'?t|doesn'?t|do\s+not|does\s+not)\s+need)(?![A-Za-z])", re.I)
+SHIFT_CUE_NOT_EN_AFTER = re.compile(r"\s+(?:(?:is|are)\s+(?:exempt(?:ed)?|excused|optional|not\s+(?:required|needed|"
+                                    r"included))|excluded|(?:does|do)(?:n'?t|\s+not)\s+(?:count|need|have\s+to)|"
+                                    r"can\s+skip)(?![A-Za-z])", re.I)
+# a shift joined to another time word (「白天和夜班」, 「下班後和夜班」, "the night shift and weekends"): more than one
+# window, which the shift alone would quietly narrow (round 11)
+TIME_WORD_ZH = (r"(?:白天|日間|日间|白日|晚上|夜晚|夜裡|夜里|夜間|夜间|半夜|深夜|凌晨|早上|上午|中午|下午|傍晚|"
+                r"下班[後后]|下班以[後后]|假日|週末|周末)")
+SHIFT_AND_ZH_BEFORE = re.compile(TIME_WORD_ZH + r"\s*(?:[和與与跟及或、,，/]|還有|还有|以及)\s*$")
+SHIFT_AND_ZH_AFTER = re.compile(r"\s*(?:[和與与跟及或、/]|還有|还有|以及)\s*" + TIME_WORD_ZH + r"(?!班)")
+TIME_WORD_EN = (r"(?:daytime|days|day|nights|night|evenings|evening|mornings|morning|afternoons|afternoon|weekends|"
+                r"weekend|after\s+hours|after\s+work|overnight)")
+SHIFT_AND_EN_BEFORE = re.compile(r"(?<![A-Za-z])" + TIME_WORD_EN + r"\s*(?:,|and|or|&|/|plus)\s+(?:during\s+|on\s+|in\s+)?"
+                                 r"(?:the\s+)?$", re.I)
+SHIFT_AND_EN_AFTER = re.compile(r"\s*,?\s*(?:and|or|&|/|plus)\s+(?:during\s+|on\s+|in\s+|at\s+)?(?:the\s+)?" + TIME_WORD_EN
+                                + r"(?![A-Za-z])(?![\s-]*shifts?)", re.I)
+
+
+# A configured name right after one of these is part of another shift word: 小夜班 / 大夜班 / 深夜班 / 午夜班 / 半夜班,
+# "late night shift" / "overnight shift" (reported below unless the site has that name)
+SHIFT_OTHER_ZH_BEFORE = ("大", "小", "深", "午", "半")
+SHIFT_OTHER_EN_BEFORE = re.compile(r"(?:late|early|graveyard|over)[\s-]*$", re.I)
+
+
+def _shift_name_pattern(name: str) -> tuple[str, bool]:
+    """(regex, latin) for a shift name as _shift_window looks for it: matched as zone names are, an English name only as
+    whole words and plural allowed ("night shifts")."""
+    pat = _name_pattern(name)
+    latin = re.search(r"[A-Za-z]$", name) is not None
+    if re.match(r"[A-Za-z0-9]", name):
+        pat = r"(?<![A-Za-z0-9])" + pat
+    if re.search(r"[A-Za-z0-9]$", name):
+        pat += (r"s?" if latin else "") + r"(?![A-Za-z0-9])"
+    if name.endswith("班"):
+        # as for the shift words above: 夜班長 is a person, 早班機 a flight, 中班表 a roster (and 其中班長 holds 中班)
+        pat += r"(?![表长長级級机機])"
+    return pat, latin
+
+
+def shift_name_in(name: str, text: str) -> bool:
+    """Would the parser find the shift name `name` in `text`?  (B12: the checks on shift names use the same matching.)"""
+    name, text = str(name or "").strip(), str(text or "").strip()
+    if not name or not text:
+        return False
+    return re.search(_shift_name_pattern(name)[0], _fold(_norm(text)), re.I) is not None
+
+
+def _shift_window(text: str, shifts: list[dict] | None) -> dict | None:
+    """What a shift the sentence names says about the time ("夜班", "on the night shift"): {"start", "end"} of that
+    shift, {"shift_error": (kind, words)} when it cannot be used, or None.  `shifts` are the site's, in the format of
+    docs/INTERFACES.md section 2 (sayguard.shifts.shifts_of); None (the parser before B12) looks for none.
+
+    `text` must have the zone and camera names blanked out already (_without_scope_names): a zone called 夜班區 or a
+    shift called 大門 does not make a rule about that zone a night-shift rule.  Names are matched as zone names are
+    (folded to simplified, full-width and spacing as typed); an English name only as whole words, plural allowed ("night
+    shifts"), so "Day shift" is not found in "Monday shift".  A name right after 大 or 小 (夜班 in 小夜班) does not
+    count: that is another shift word, reported below unless the site has it.  Names of two shifts never overlap
+    otherwise (sayguard.shifts.check_shifts).  A name as part of a person or group ("夜班主管", "the night shift
+    supervisor") or as another thing (早班車) names who or what, not when: it gives no window and no problem.
+    kind "recipient": the shift as who gets the alert ("通知夜班", "tell the night shift"): a rule cannot choose that yet,
+    and the owner may have meant the shift's hours;
+    kind "edge": a shift name used as the start or end of a time ("夜班結束後", "早班下班後", "下夜班", "after the night
+    shift", "once the day shift is over");
+    kind "not": a shift left out ("除了夜班以外", "非夜班", "沒有夜班的時候", "except on the night shift");
+    for both kinds also the catch-all SHIFT_CUE_* ("夜班例外", "早班上班前", "the night shift is exempt");
+    kind "and": the shift joined to another time word ("白天和夜班", "下班後和夜班", "the night shift and weekends");
+    kind "several": two or more shifts ("早班和中班", "日夜班", "早中班", "the day and evening shifts"): a rule has one
+    time window;
+    kind "unknown": a shift word the site does not have (小夜班 when only 早班, 中班 and 夜班 are defined)."""
+    if shifts is None:
+        return None
+    ftext = _fold(text)
+    own = [_fold(_norm(str(n))) for s in shifts if isinstance(s, dict) and isinstance(s.get("name"), dict)
+           for n in s["name"].values() if n]
+    pair = SHIFT_PAIR_EN.search(ftext) or next((m for m in SHIFT_PAIR_ZH.finditer(ftext)
+                                                 if m[1] != m[2] and m[1] + m[2] != "白日"
+                                                 and not any(m.group(0) in n for n in own)), None)
+    if pair:
+        return {"shift_error": ("several", pair.group(0).strip())}
+    hits: list[tuple[int, int, dict, tuple[int, int]]] = []
+    for s in shifts:
+        if not isinstance(s, dict) or not s.get("start") or not s.get("end"):
+            continue
+        names = s.get("name") if isinstance(s.get("name"), dict) else {}
+        for n in (names.get("zh"), names.get("en")):
+            n = str(n or "").strip()
+            if not n:
+                continue
+            pat, latin = _shift_name_pattern(n)
+            for m in re.finditer(pat, ftext, re.I):
+                before, after = ftext[max(0, m.start() - SHIFT_SCAN):m.start()], ftext[m.end():m.end() + SHIFT_SCAN]
+                offset = m.start() - len(before)            # where `before` starts in ftext
+                if (not latin and before[-1:] in SHIFT_OTHER_ZH_BEFORE) or (latin and SHIFT_OTHER_EN_BEFORE.search(before)):
+                    continue                        # 小夜班 / 深夜班 / "late night shift": another shift word, below
+                # 「通知夜班」, "tell the night shift": a rule cannot pick who gets the alert yet (C6, #41), and the words
+                # may also mean the shift's hours: the owner decides on the card (a time problem)
+                notify = SHIFT_ROLE_ZH_BEFORE.search(before) or SHIFT_ROLE_EN_BEFORE.search(before)
+                if notify:
+                    return {"shift_error": ("recipient", ftext[offset + notify.start():m.end()].strip())}
+                if SHIFT_ROLE_ZH_AFTER.match(after) or SHIFT_ROLE_EN_AFTER.match(after):
+                    hits.append((m.start(), 0, None, m.span()))     # who or what, not when: blanked, no window
+                    continue
+
+                def words(pre: re.Match | None, post: re.Match | None, extra_before: int = 0) -> str:
+                    start = offset + pre.start() if pre else m.start() - extra_before
+                    return ftext[start:m.end() + (post.end() if post else 0)].strip()
+                not_pre = SHIFT_NOT_ZH_BEFORE.search(before) or SHIFT_NOT_EN_BEFORE.search(before)
+                not_post = SHIFT_NOT_ZH_AFTER.match(after)
+                if not_pre or not_post:
+                    return {"shift_error": ("not", words(not_pre, not_post))}
+                off = not latin and SHIFT_EDGE_ZH_OFF.search(before) is not None
+                edge = SHIFT_EDGE_ZH_AFTER.match(after) or SHIFT_EDGE_EN_AFTER.match(after)
+                pre = SHIFT_EDGE_EN_BEFORE.search(before)
+                if off or edge or pre:
+                    return {"shift_error": ("edge", words(pre, edge, 1 if off else 0))}
+                # another time word joined to the shift: more than one window
+                both_pre = SHIFT_AND_ZH_BEFORE.search(before) or SHIFT_AND_EN_BEFORE.search(before)
+                both_post = SHIFT_AND_ZH_AFTER.match(after) or SHIFT_AND_EN_AFTER.match(after)
+                if both_pre or both_post:
+                    return {"shift_error": ("and", words(both_pre, both_post))}
+
+                def quoted(a: int, b: int) -> str:
+                    # where a zone or camera name was blanked out, "…" instead of a gap (Chinese has no spaces of its
+                    # own; in English a blanked name leaves two or more)
+                    w = ftext[max(a, 0):b].strip()
+                    return re.sub(r"\s{2,}", " … ", w) if latin else re.sub(r"\s+", "…", w)
+                # the catch-all for wordings the lists above miss (SHIFT_CUE_*)
+                if latin:
+                    clause = re.split(r"[,;.!?]", before)[-1]
+                    cue = SHIFT_CUE_NOT_EN.search(clause)
+                    if cue:
+                        return {"shift_error": ("not", quoted(m.start() - len(clause) + cue.start(), m.end()))}
+                    cue = SHIFT_CUE_NOT_EN_AFTER.match(after)
+                    if cue:
+                        return {"shift_error": ("not", quoted(m.start(), m.end() + cue.end()))}
+                    # an end time in the same clause ("a.m." has dots, so only , ; ! ? end a clause here)
+                    pre_clause = re.split(r"[,;!?]", before)[-1]
+                    cue = SHIFT_CUE_EDGE_EN.search(pre_clause)
+                    if cue:
+                        return {"shift_error": ("edge", quoted(m.start() - len(pre_clause) + cue.start(), m.end()))}
+                    cue = SHIFT_CUE_EDGE_EN.search(re.split(r"[,;!?]", after)[0])
+                    if cue:
+                        return {"shift_error": ("edge", quoted(m.start(), m.end() + cue.end()))}
+                else:
+                    seg = re.split(r"[，,。.!！?？；;]", after, maxsplit=1)[0]
+                    near = re.split(r"\s", seg, maxsplit=1)[0][:SHIFT_CUE_SPAN_NEAR]
+                    for kind, rx, part in (("not", SHIFT_CUE_NOT_ZH, seg[:SHIFT_CUE_SPAN]),
+                                           ("not", SHIFT_CUE_NOT_ZH_NEAR, near),
+                                           ("edge", SHIFT_CUE_EDGE_ZH, seg[:SHIFT_CUE_SPAN]),
+                                           ("edge", SHIFT_CUE_EDGE_ZH_NEAR, near)):
+                        cue = rx.search(part)
+                        if cue:
+                            return {"shift_error": (kind, quoted(m.start(), m.end() + cue.end()))}
+                hits.append((m.start(), -(m.end() - m.start()), s, m.span()))
+    rest = ftext
+    for _, _, _, (a, b) in hits:
+        rest = rest[:a] + " " * (b - a) + rest[b:]
+    unknown = [m.group(0) for pat in (SHIFT_WORD_ZH, SHIFT_WORD_EN) for m in pat.finditer(rest)
+               if not (SHIFT_ROLE_ZH_AFTER.match(rest[m.end():]) or SHIFT_ROLE_EN_AFTER.match(rest[m.end():]))]
+    if unknown:
+        return {"shift_error": ("unknown", unknown[0].strip())}
+    named: list[dict] = []
+    for h in sorted(hits, key=lambda h: (h[0], h[1])):
+        if h[2] is not None and not any(h[2] is s for s in named):
+            named.append(h[2])
+    if not named:
+        return None
+    if len(named) > 1:
+        def label(s: dict) -> str:
+            n = s.get("name") if isinstance(s.get("name"), dict) else {}
+            return str(n.get("zh") if _is_zh(text) and n.get("zh") else n.get("en") or n.get("zh") or s.get("id", ""))
+        return {"shift_error": ("several", ("、" if _is_zh(text) else ", ").join(label(s) for s in named))}
+    s = named[0]
+    return {"start": s["start"], "end": s["end"]}
+
+
+def _time_window(text: str, shifts: list[dict] | None = None, scope_free: str | None = None) -> dict | None:
+    """scope_free: the text with the zone and camera names blanked out, where shift names are looked for (B12).
+
+    A clock time the sentence states wins over a shift name, unless its hour could be morning or evening (1 to 12 with
+    no 晚上 / 早上 / am / pm) and it starts outside that shift (「夜班10點以後」 read as 10:00): then a time problem
+    (kind "clash"), as nothing tells which the owner meant.  A time said plainly wins even outside the shift
+    (「夜班晚上9點到早上6點」, review round 13).  An open
+    end inside the shift (「早班10點以後」, "on the day shift after 10 am") ends with the shift, not at 06:00 (review
+    round 12).  A shift left out next to a clock time is still a time problem, and so is any shift problem but who
+    gets the alert when the hour could be morning or evening (review round 16)."""
+    clock = _clock_window(text)
+    if clock is not None:
+        win, said, open_end = clock
+        if shifts is not None and "start" in win:
+            # the clock words blanked out first: 「中班5點以後」 is no edge of the shift
+            sf = _fold(text if scope_free is None else scope_free).replace(_fold(said), " ", 1)
+            shift = _shift_window(sf, shifts)
+            if shift and "start" in shift and not _starts_inside(win["start"], shift) and _ambiguous_hour(win, said):
+                name = next((str(n) for s in shifts if isinstance(s, dict) and s.get("start") == shift["start"]
+                             and s.get("end") == shift["end"] and isinstance(s.get("name"), dict)
+                             for n in (s["name"].get("zh") if _is_zh(text) else s["name"].get("en"),
+                                       s["name"].get("en"), s["name"].get("zh")) if n), "")
+                return {"shift_error": ("clash", f"{name} {said.strip()}".strip())}
+            if shift and "start" in shift and open_end and _starts_inside(win["start"], shift):
+                return {"start": win["start"], "end": shift["end"]}
+            # a shift that cannot be used, next to a clock time (review round 16): leaving a shift out is reported
+            # whatever the clock says (「晚上8點以後…，夜班除外」 would cover the night shift it leaves out), and with an
+            # hour that could be morning or evening every kind is (「早班和中班10點以後」), but who gets the alert
+            # (「通知夜班，晚上11點以後」), as the clock says the time
+            if shift and "shift_error" in shift:
+                kind = shift["shift_error"][0]
+                if kind == "not" or (kind != "recipient" and _ambiguous_hour(win, said)):
+                    return shift
+        return win
+    # a shift the site defined (B12): after the clock times the sentence states, before the general words below
+    shift = _shift_window(text if scope_free is None else scope_free, shifts)
+    if shift:
+        return shift
+    if _has(r"下班後|下班后|after hours|after work", text):
+        return {"start": "18:00", "end": "07:00"}
+    if _has(r"半夜|深夜|夜間|夜间|overnight|at night", text):
+        return {"start": "22:00", "end": "06:00"}
+    return None
+
+
+def _ambiguous_hour(win: dict, said: str) -> bool:
+    """Could the start hour be morning or evening?  1 to 12 with no 晚上 / 早上 / 下午 / 凌晨 / am / pm said (「10點」,
+    "after 10"); not 22點, 0點 or "10 pm"."""
+    h = int(win["start"].split(":")[0])
+    plain = re.search(rf"晚上|夜間|夜间|下午|早上|上午|凌晨|中午|傍晚|{AMPM}", said, re.I)
+    return 1 <= h <= 12 and not plain
+
+
+def _starts_inside(start: str, shift: dict) -> bool:
+    """Does a window starting at `start` ("HH:MM") start inside the shift (its end not included; past midnight too)?"""
+    def mins(v: str) -> int:
+        h, m = v.split(":")
+        return int(h) * 60 + int(m)
+    s, a, b = mins(start), mins(shift["start"]), mins(shift["end"]) % 1440
+    return a <= s < b if a < b else (s >= a or s < b)
+
+
+def _clock_window(text: str) -> tuple[dict, str, bool] | None:
+    """(window or {"error": ...}, the words that gave it, whether its end is only the 06:00 default of "N點以後" /
+    "after N") for a clock time the sentence states, or None."""
     def to24(h: int, ctx: str) -> int:
         if re.search(r"晚上|夜", ctx) and h == 12:   # 晚上12點 is midnight, not noon
             return 0
@@ -285,7 +628,7 @@ def _time_window(text: str) -> dict | None:
         # word only when that keeps the range in order ("1 to 5pm", "下午1點到5點", not "10 to 6pm")
         h1, h2 = int(m["h1"]), int(m["h2"])
         if _bad_clock(h1, m["m1"]) or _bad_clock(h2, m["m2"]):
-            return {"error": m.group(0).strip()}
+            return {"error": m.group(0).strip()}, m.group(0), False
         c1, c2 = m["p1"] + _ampm(m["a1"]), m["p2"] + _ampm(m["a2"])
         if h1 < h2 and not c1 and re.search(PM, c2, re.I):
             c1 = c2
@@ -294,25 +637,21 @@ def _time_window(text: str) -> dict | None:
         h1, h2 = to24(h1, c1), to24(h2, c2)
         mm1 = 30 if m["m1"] == "半" else int(m["m1"] or 0)
         mm2 = 30 if m["m2"] == "半" else int(m["m2"] or 0)
-        return {"start": f"{h1 % 24:02d}:{mm1:02d}", "end": f"{h2 % 24:02d}:{mm2:02d}"}
+        return {"start": f"{h1 % 24:02d}:{mm1:02d}", "end": f"{h2 % 24:02d}:{mm2:02d}"}, m.group(0), False
     m = re.search(r"((?:晚上|夜間|夜间|下午|早上|上午|凌晨)?)\s*(\d{1,2})\s*(?:[:：點点時时](\d{2}|半)?)\s*(?:以後|之後|以后|之后|後|后)", text)
     if not m:
         m2 = re.search(rf"after\s+(\d{{1,2}})(?::(\d{{2}}))?\s*({AMPM})?", text, re.I)
         if m2:
             if _bad_clock(int(m2.group(1)), m2.group(2)):
-                return {"error": m2.group(0).strip()}
+                return {"error": m2.group(0).strip()}, m2.group(0), False
             h = to24(int(m2.group(1)), _ampm(m2.group(3)))
-            return {"start": f"{h % 24:02d}:{int(m2.group(2) or 0):02d}", "end": "06:00"}
+            return {"start": f"{h % 24:02d}:{int(m2.group(2) or 0):02d}", "end": "06:00"}, m2.group(0), True
     if m:
         if _bad_clock(int(m.group(2)), m.group(3)):
-            return {"error": m.group(0).strip()}
+            return {"error": m.group(0).strip()}, m.group(0), False
         h = to24(int(m.group(2)), m.group(1))
         mm = 30 if m.group(3) == "半" else int(m.group(3) or 0)
-        return {"start": f"{h % 24:02d}:{mm:02d}", "end": "06:00"}
-    if _has(r"下班後|下班后|after hours|after work", text):
-        return {"start": "18:00", "end": "07:00"}
-    if _has(r"半夜|深夜|夜間|夜间|overnight|at night", text):
-        return {"start": "22:00", "end": "06:00"}
+        return {"start": f"{h % 24:02d}:{mm:02d}", "end": "06:00"}, m.group(0), True
     return None
 
 
@@ -391,7 +730,7 @@ def unknown_zone_problems(text: str, cameras: list[dict], zones: dict[str, dict]
     return out
 
 
-def extract(text: str, cameras: list[dict], zones: dict[str, dict]) -> Evidence:
+def extract(text: str, cameras: list[dict], zones: dict[str, dict], shifts: list[dict] | None = None) -> Evidence:
     t = _norm(text)
     ev = Evidence()
     ev.cameras, ev.zones = _match_scope(t, cameras, zones)
@@ -416,9 +755,11 @@ def extract(text: str, cameras: list[dict], zones: dict[str, dict]) -> Evidence:
         ev.type, ev.object = "object_present", obj[0]
     if obj and ev.type in ("object_present", "object_near_person"):
         ev.object = obj[0]
-    tw = _time_window(t)
+    tw = _time_window(t, shifts, scope_free=t_obj)
     if tw and "error" in tw:
         ev.time_error, tw = tw["error"], None
+    elif tw and "shift_error" in tw:
+        ev.shift_error, tw = tw["shift_error"], None
     ev.time_window = tw
     d = re.search(r"(?:超過|超过|持續|持续|連續|连续|for|over|more than|longer than)\s*(\d+(?:\.\d+)?)\s*"
                   r"(?:(?P<min>分鐘|分钟|minutes?|mins?\b)|秒|s\b|sec|seconds?)", t, re.I)
@@ -568,10 +909,15 @@ class ParseResult:
     parser: str                      # "llm+check" | "rules" | "failed"
     notes: list[str] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
+    # B12: the problems (also in `problems`) that only concern the time: picking a time on the card settles them
+    time_problems: list[str] = field(default_factory=list)
 
 
-def parse(text: str, cameras: list[dict], zones: dict[str, dict], llm=None) -> ParseResult:
-    ev = extract(text, cameras, zones)
+def parse(text: str, cameras: list[dict], zones: dict[str, dict], llm=None,
+          supported_objects: set[str] | None = None, shifts: list[dict] | None = None) -> ParseResult:
+    """shifts: the site's shifts (sayguard.shifts.shifts_of), so a spoken 「夜班」 is that shift's time window; a clock
+    time the sentence states still wins.  None: no shift names are looked for (as before B12)."""
+    ev = extract(text, cameras, zones, shifts)
     base = rule_from_evidence(text, ev, zones, cameras)
     notes: list[str] = []
     data, parser = None, "rules"
@@ -618,12 +964,39 @@ def parse(text: str, cameras: list[dict], zones: dict[str, dict], llm=None) -> P
     except Exception as e:
         if parser == "llm+check" and base.get("type"):
             # a malformed LLM field (e.g. time_window "22:00-06:00") must not sink a sentence the extractor understood
-            res = parse(text, cameras, zones, llm=None)
+            res = parse(text, cameras, zones, llm=None, supported_objects=supported_objects, shifts=shifts)
             res.notes[:0] = notes + [f"LLM output was not a valid rule ({type(e).__name__}); used the rule extractor"]
             return res
         return ParseResult(None, "failed", notes, [f"invalid rule: {e}"])
+    timing = time_problems(ev, text) + shift_problems(ev, text, shifts)
     return ParseResult(rule, parser, notes, rule.check_complete() + scope_problems(rule, cameras)
-                       + unknown_zone_problems(text, cameras, zones) + time_problems(ev, text))
+                       + unknown_zone_problems(text, cameras, zones) + timing
+                       + object_problems(rule, text, supported_objects=supported_objects), timing)
+
+
+def object_problems(rule: Rule, text: str, *,
+                    supported_objects: set[str] | None = None) -> list[str]:
+    """Flag object rules when open-vocabulary detection is unavailable and the object
+    is not in supported_objects."""
+    if not rule.object or rule.type not in USES_OBJECT:
+        return []
+
+    from ..detectors.open_vocab import is_available as is_ov_available
+    from .model import detector_labels, canon_label, SITE_CLASSES
+
+    obj = canon_label(rule.object)
+    if supported_objects is not None:
+        labels = detector_labels(obj)
+        if any(lbl in supported_objects for lbl in labels):
+            return []
+        return ["這台設備還不支援這種物件" if _is_zh(text) else "this device does not support this object yet"]
+
+    if is_ov_available():
+        return []
+    # no detector was named by the caller and there is no open vocabulary: only the site detector's own classes work
+    if any(lbl in SITE_CLASSES for lbl in detector_labels(obj)):
+        return []
+    return ["這台設備還不支援這種物件" if _is_zh(text) else "this device does not support this object yet"]
 
 
 def time_problems(ev: Evidence, text: str) -> list[str]:
@@ -631,6 +1004,46 @@ def time_problems(ev: Evidence, text: str) -> list[str]:
         return []
     return [f"「{ev.time_error}」不是有效的時間（0–23 點）" if _is_zh(text) else
             f"{ev.time_error!r} is not a valid time of day (hours 0-23)"]
+
+
+def shift_problems(ev: Evidence, text: str, shifts: list[dict] | None) -> list[str]:
+    """B12: a shift the sentence names that the site does not have, or a shift used as the edge of a time.  Either
+    would otherwise give a rule with no time window (all day) or the wrong one; the owner says the times instead."""
+    if not ev.shift_error:
+        return []
+    kind, words = ev.shift_error
+    zh = _is_zh(text)
+    if zh:
+        words = _to_traditional(words)
+    if kind == "edge":
+        return [f"「{words}」不是一個時段：請直接說時間，例如「早上6點到10點」" if zh else
+                f"{words!r} is not a time window: say the times instead, for example 'from 6 am to 10 am'"]
+    if kind == "not":
+        return [f"「{words}」是把一個班別排除：一條規則只有一個時段，請直接說要看的時間，例如「早上6點到晚上10點」" if zh else
+                f"{words!r} leaves a shift out: a rule has one time window, so say the times to watch instead, for "
+                f"example 'from 6 am to 10 pm'"]
+    if kind == "recipient":
+        return [f"「{words}」：規則還不能指定誰收警報（之後在警報設定裡設）；如果是指這個班的時段，請在確認卡上選它" if zh else
+                f"{words!r}: a rule cannot choose who gets the alert yet (that comes with the alert settings); if you "
+                f"meant the shift's hours, pick the shift on the card"]
+    if kind == "several":
+        return [f"這句講了不只一個班別（{words}）：一條規則只有一個時段，請分成幾條規則，或直接說時間" if zh else
+                f"This names more than one shift ({words}): a rule has one time window, so make one rule per shift or "
+                f"say the times instead"]
+    if kind == "and":
+        return [f"「{words}」講了不只一個時段：一條規則只有一個時段，請分成幾條規則，或直接說時間" if zh else
+                f"{words!r} names more than one time: a rule has one time window, so make one rule for each or say the "
+                f"times instead"]
+    if kind == "clash":
+        return [f"「{words}」：說的時間不在這個班別裡，看不出是早上還是晚上：請說清楚（例如加上「晚上」），或在確認卡上選時段"
+                if zh else
+                f"{words!r}: the time is not inside that shift, so it is not clear whether am or pm was meant: "
+                f"say it again with am or pm, or pick a time on the card"]
+    names = [((s.get("name") or {}).get("zh" if zh else "en") or (s.get("name") or {}).get("en" if zh else "zh")
+              or s.get("id", "")) for s in shifts or [] if isinstance(s, dict)]
+    have = ("、" if zh else ", ").join(n for n in names if n) or ("（沒有）" if zh else "(none)")
+    return [f"這個場地沒有「{words}」這個班別；班別：{have}" if zh else
+            f"This site has no shift called {words!r}; shifts here: {have}"]
 
 
 USES_THRESHOLD = {"person_count_over", "object_near_person"}

@@ -2,8 +2,8 @@ English | [繁體中文](SITE_MODE.zh-TW.md)
 
 # How warehouse mode works
 
-**All the cameras of one warehouse area become a single live floor plan: each worker counted
-once, distances in metres, one alert per worker.**
+**SayGuard combines views from calibrated cameras on one floor plan to count workers and measure
+worker-to-vehicle distances in metres.**
 
 ![Warehouse mode: eleven cameras on one floor plan](img/warehouse_en.png)
 
@@ -33,7 +33,7 @@ geometry, and rules apply to people rather than to camera views.
                           └─► vehicles: where they touch the floor
         │
         ▼
- zones and rules in metres ──► one alert per worker per entry ──► dashboard · alert log · daily report
+ zones and rules in metres ──► alerts with cooldown ──► dashboard · alert log · daily report
 ```
 
 - **One detector for every camera.** Frames from all streams go through one batched YOLOv8s
@@ -63,12 +63,10 @@ geometry, and rules apply to people rather than to camera views.
   a vehicle, or a vehicle in a zone. Rules are still spoken: *"七號走道有人停留超過5秒就通知我"* or
   *"Tell me if an AMR enters aisle seven"* becomes a rule card to confirm. The card lists the
   cameras that cover the zone, and a rule that no camera can see cannot be switched on.
-- **One alert per worker per entry.** A condition must last (2 s for the forklift rule) before
-  it counts. It then raises one alert for that worker, however many cameras see them, and a
-  cooldown spaces reminders while they stay. Walking back into a zone after some time outside
-  is a new entry and alerts again. Tracking IDs can change within tens of seconds, so before
-  alerting, the engine checks whether a "new" worker is the one it has just alerted. The next
-  person down the same aisle still gets their own alert.
+- **Alerts follow the worker across cameras.** The condition must persist (2 s for the forklift
+  rule). A cooldown spaces reminders, and a new entry can trigger another alert. If a tracking ID
+  changes, the engine checks whether it recently alerted a worker at that position. The evaluation
+  below reports missed entries and repeats.
 
 The same code runs live on the dashboard and in the evaluation below, where it is scored against
 ground truth.
@@ -78,13 +76,13 @@ ground truth.
 - **A live floor plan.** It sits among the camera tiles and shows the zones, the cameras, every
   worker as a dot (red during an alert) and the vehicles. An active proximity alert draws a red
   line labelled with the distance in metres.
-- **One honest head count.** "Workers on site" counts each person once. Next to it is what the
-  cameras would report if their counts were added up, so the difference is plain to see.
+- **Head count.** “Workers on site” counts the fused tracks. The dashboard also shows the sum of
+  the individual camera counts. Missed detections and duplicate tracks affect the totals.
 - **The same worker, marked everywhere.** A worker in an alert is outlined in red in every camera
   that sees them. The alert card carries a snapshot, the rule, the zone and the list of cameras.
 - **Rules in plain words.** The "Say a rule" panel takes Mandarin or English, spoken or typed.
-- **No worker numbers, no faces.** The dashboard counts and alerts without showing tracking IDs.
-  Faces are pixelated in every tile and snapshot, and video never leaves the site.
+- **Privacy.** The dashboard hides tracking IDs. With masking enabled, the host pixelates face
+  regions estimated from detected people in tiles and snapshots. A missed face can remain visible.
 - **The daily safety report** works as in hard-hat mode, from the same alert log.
 
 ## Measured results
@@ -113,8 +111,8 @@ section "Warehouse mode".
 
 ## Deployment spec
 
-- **One UGen300 per area of up to 12 cameras.** A larger building is split into areas, each with
-  its own floor plan, cameras and box.
+- **Coverage target.** Plan for up to 12 cameras per area. The finals layout uses 12. Larger buildings
+  can be split into areas with separate floor plans. Capacity depends on the streams and host.
 - **Every watched zone seen by two or more cameras**, with a standing person at least 40 px tall
   (at 1280×720).
 
@@ -132,8 +130,8 @@ rules and dashboard, none of which needs another model.
 
 ## Limits
 
-- **Synthetic footage so far.** Every number comes from rendered warehouses; real cameras are
-  tested in Stage II at the ASUS test space.
+- **Synthetic footage so far.** Every number comes from rendered warehouses; SayGuard has not been
+  tested with real warehouse cameras yet.
 - **Calibration is needed.** Each camera needs a one-time floor calibration, and SayGuard does not
   have its own calibration tool yet.
 - **Forklifts in two scenes.** In two of the six test warehouses the detector found a forklift in
@@ -143,10 +141,9 @@ rules and dashboard, none of which needs another model.
   but IDs are not shown, and a worker who walks into another area gets a new one.
 - **Repeats in busy open areas.** On the demo warehouse's open floor, an entry that raised an
   alert raised 2.93 on average.
-- **Not on the UGen300 yet.** The warehouse detector is compiled to Hailo-10H HEFs (960×960 and
-  544×960, accuracy checked in Hailo's INT8 emulator) but has not run on the device. Its throughput
-  and the load of 12 cameras on one box will be measured in week 1 of Stage II
-  ([HAILO_PORT.md](HAILO_PORT.md)).
+- **Device results.** The warehouse detector has run on a UGen300. The finals profile uses the
+  544×960 HEF. The published 960×960 and 544×960 INT8 scores were measured in the emulator.
+  Device throughput and load stay on the test machine. [Hardware integration](HAILO_PORT.md)
 
 To run the warehouse demo or reproduce these numbers, see [SETUP.md](SETUP.md). Warehouse
 scenes: NVIDIA PhysicalAI-SmartSpaces (CC BY 4.0).

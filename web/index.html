@@ -9,6 +9,22 @@
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+<!-- B3 alarm sound: the bar for alarms not acknowledged yet, and the click browsers need before any
+     sound.  First in the page, so the keyboard reaches "Acknowledge" first; app.js places it below the top bar. -->
+<div class="alarm-dock" id="alarmDock">
+  <div class="alarm-bar" id="alarmBar" hidden>
+    <span class="alarm-bar-icon" aria-hidden="true">🔔</span>
+    <span class="alarm-bar-main" role="alert">
+      <span class="alarm-bar-title" data-i18n="alarm_title">Alarm</span>
+      <span class="alarm-bar-text" id="alarmText"></span>
+      <span class="alarm-bar-more" id="alarmMore"></span>
+    </span>
+    <button type="button" class="alarm-ack" id="alarmAck" data-i18n="alarm_ack">Acknowledge</button>
+  </div>
+  <button type="button" class="alarm-unlock" id="alarmUnlock" hidden>🔔 <span data-i18n="alarm_unlock">Click to enable the alarm sound</span></button>
+  <div class="alarm-warn" id="alarmWarn" role="status" hidden>⚠ <span data-i18n="alarm_watch_down">The alarm cannot see new events: no answer from SayGuard</span></div>
+</div>
+
 <div class="app" id="app">
 
   <header class="topbar">
@@ -31,6 +47,11 @@
     </div>
 
     <div class="top-right">
+      <button type="button" class="stage2-btn" id="btnWizard">⚡ <span data-i18n="btn_wizard">Wizard</span></button>
+      <button type="button" class="stage2-btn" id="btnStatus"><span class="status-dot unknown" id="statusDot" aria-hidden="true"></span>🩺 <span data-i18n="btn_status">Status</span></button>
+      <button type="button" class="stage2-btn" id="btnIntegrations">🔗 <span data-i18n="btn_integrations">Integrations</span></button>
+      <button type="button" class="stage2-btn" id="btnAlarmSound" hidden>🔔 <span data-i18n="btn_alarm_sound">Sound Alert</span></button>
+      <button type="button" class="stage2-btn" id="btnPin">🔒 <span data-i18n="btn_pin">PIN</span></button>
       <span class="conn" id="conn" role="status" hidden>
         <span class="conn-dot" aria-hidden="true"></span>
         <span data-i18n="reconnecting">Reconnecting…</span>
@@ -58,12 +79,12 @@
         <div class="kpi-value"><span id="kSite">–</span><span class="kpi-unit" id="kSiteUnit"></span></div>
         <div class="kpi-sub" id="kSiteSub"></div>
       </div>
-      <div class="kpi">
+      <div class="kpi" id="kFpsBox">
         <div class="kpi-label" data-i18n="kpi_fps">Frames analysed / s</div>
         <div class="kpi-value"><span id="kFps">–</span></div>
         <div class="kpi-sub" id="kFpsSub"></div>
       </div>
-      <div class="kpi kpi-load">
+      <div class="kpi kpi-load" id="kLoadBox">
         <div class="kpi-label" data-i18n="kpi_load">Est. UGen300 load</div>
         <div class="load-row">
           <div class="kpi-value"><span id="kLoad">–</span></div>
@@ -97,10 +118,34 @@
       </div>
     </section>
 
+    <!-- door check (sayguard/gate.py), only while it is on: the door camera big, who is at the door, the last entries;
+         the door camera is not on the wall below then (the captain, 12/6) -->
+    <section class="panel gate-panel" id="gatePanel" aria-labelledby="gateTitle" hidden>
+      <div class="panel-head">
+        <h2 id="gateTitle"><span class="live-dot" aria-hidden="true"></span><span data-i18n="gate_panel_title">Entrance check</span></h2>
+        <span class="panel-meta" id="gateMeta"></span>
+      </div>
+      <div class="gate-grid">
+        <div class="gate-view" id="gateView"></div>
+        <div class="gate-side">
+          <div class="gate-now gate-wait" id="gateNow" aria-live="polite"></div>
+          <div class="gate-log-box">
+            <div class="gate-log-title" data-i18n="gate_log_title">Recent entries</div>
+            <ol class="gate-log" id="gateLog"></ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="panel wall-panel" aria-labelledby="wallTitle">
       <div class="panel-head">
         <h2 id="wallTitle"><span class="live-dot" aria-hidden="true"></span><span data-i18n="wall_title">Live cameras</span></h2>
         <span class="panel-meta" id="wallMeta"></span>
+        <div class="panel-tools">
+          <button type="button" class="btn btn-local btn-sm" id="btnLocalCopy" hidden><span data-i18n="btn_local_copy">Use local footage</span></button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnManageCams" hidden><span data-i18n="btn_manage_cameras">Manage</span></button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnAddCam" hidden>＋ <span data-i18n="btn_add_camera">Add camera</span></button>
+        </div>
       </div>
       <div class="wall" id="wall"></div>
     </section>
@@ -145,6 +190,11 @@
         </div>
         <span class="mic-timer" id="micTimer" aria-hidden="true">0:00</span>
       </div>
+      <!-- B10 (#37, D5): shown instead of the microphone when the page was not opened on the SayGuard PC itself -->
+      <div class="mic-off" id="micOff" hidden>
+        <div class="mic-state" data-i18n="mic_off">Use spoken rules on the SayGuard PC</div>
+        <div class="mic-sub" data-i18n="mic_off_sub">A page opened from another device gets no microphone. Type the rule here.</div>
+      </div>
 
       <form class="rule-form" id="ruleForm" autocomplete="off">
         <input type="text" id="ruleText" maxlength="300" spellcheck="false"
@@ -158,10 +208,10 @@
       <div class="examples" id="examples">
         <div class="examples-label" data-i18n="examples">Try an example</div>
         <div class="chips">
-          <button type="button" class="chip">B區超過3個人就提醒我</button>
-          <button type="button" class="chip">A區有人靠近挖土機3公尺內要立刻警告</button>
-          <button type="button" class="chip">晚上10點後入口不能有人</button>
-          <button type="button" class="chip">Alert me if anyone in Zone A has no hard hat for more than 3 seconds</button>
+          <button type="button" class="chip" data-ex-lang="zh">B區超過3個人就提醒我</button>
+          <button type="button" class="chip" data-ex-lang="zh">A區有人靠近挖土機3公尺內要立刻警告</button>
+          <button type="button" class="chip" data-ex-lang="zh">晚上10點後入口不能有人</button>
+          <button type="button" class="chip" data-ex-lang="en">Alert me if anyone in Zone A has no hard hat for more than 3 seconds</button>
         </div>
       </div>
 
@@ -194,6 +244,27 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+
+<!-- Stage II Modal (Wizard, CCTV Setup, Diagnostics, PIN) -->
+<div class="modal" id="stage2Modal" hidden>
+  <div class="modal-backdrop" id="stage2Backdrop"></div>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="stage2ModalTitle" style="max-width: 640px;">
+    <header class="modal-head">
+      <h2 id="stage2ModalTitle">Setup</h2>
+      <button type="button" class="icon-btn" id="stage2ModalClose" aria-label="Close" data-i18n-aria="close">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div class="modal-body" id="stage2ModalBody">
+      <!-- Injected dynamically by app.js -->
+    </div>
+  </div>
+</div>
+
+<script src="/static/alarm.js" defer></script>
+<script src="/static/status.js" defer></script>
+<script src="/static/integrations.js" defer></script>
 <script src="/static/app.js" defer></script>
+<script src="/static/chiplights.js" defer></script>
 </body>
 </html>

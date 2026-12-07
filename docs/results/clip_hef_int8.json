@@ -1,0 +1,59 @@
+{
+ "crops": {
+  "val": 578
+ },
+ "cosine_to_pytorch": {
+  "fp_optimized": 1.0,
+  "quantized": 0.9692
+ },
+ "cosine_to_pytorch_min": {
+  "fp_optimized": 0.9963,
+  "quantized": 0.0195
+ },
+ "cosine_to_pytorch_p05": {
+  "fp_optimized": 1.0,
+  "quantized": 0.9476
+ },
+ "below_0_9": {
+  "fp_optimized": 0,
+  "quantized": 1
+ },
+ "lowest_crops": {
+  "fp_optimized": {
+   "val[96]": 0.9963,
+   "val[52]": 0.9996,
+   "val[576]": 0.9997,
+   "val[426]": 0.9997,
+   "val[192]": 0.9998
+  },
+  "quantized": {
+   "val[545]": 0.0195,
+   "val[172]": 0.9207,
+   "val[148]": 0.9236,
+   "val[220]": 0.9245,
+   "val[21]": 0.9267
+  }
+ },
+ "seconds": {
+  "fp_optimized": 29,
+  "quantized": 254
+ },
+ "optimized_har_sha256": "96b095a1ecd7c14cb1322f44a468551046f82114e8e21cf27d2a770b96d288db",
+ "hef_sha256": {
+  "clip_vit_b_32.hef": "4ea51e507d5eea76308280b36c4fe5a79508a8f73f7e18dc8a9d06e189a455ec"
+ },
+ "dfc_version": "5.4.0",
+ "npz_sha256": "4fce86377e2f8ce170e9b01befdec83a1d5ca9c5f2b84a19957d79aeb66ea4df",
+ "calibration": {
+  "npz": "yesno_crops_trainval.npz",
+  "split": "train",
+  "size": 64,
+  "per_class": {
+   "0": 32,
+   "1": 32
+  }
+ },
+ "model_script_sha256": "35826810061ac9a697b5198c56247e368e11f479c11a069947f981f949854415",
+ "note": "hailo/build_clip.py cosine: clip_vit_b_32_optimized.har (64 train crops of yesno_crops_trainval.npz as calibration, model script sha256 35826810061a); cosine on the 578 val crops against PyTorch CLIP ViT-B/32 features of the same pixels (the test split is held out and not used). Emulator (SDK_QUANTIZED models the chip's INT8 arithmetic, not SDK_BIT_EXACT), not measured on the chip.",
+ "per_crop_file": "clip_hef_int8.per_crop.npz"
+}
