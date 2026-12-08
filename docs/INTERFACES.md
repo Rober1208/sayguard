@@ -12,9 +12,9 @@ This page is what they promise each other. Code follows this page.
 
 **Where this page and a task's own text disagree, this page wins.** Every place where it deliberately replaces a task's text says "replaces".
 
-A task code in brackets, such as (B4), names the task that builds that part. Anything without one is how the code already works once PR #9 and this PR are merged.
+A task code in brackets, such as (B4), names the task that builds that part. Anything without one is how the code already works.
 
-This PR itself adds:
+These modules hold the shared parts:
 
 - `sayguard/runtime.py` (section 4);
 - `sayguard/state.py` (section 7);
@@ -24,9 +24,8 @@ This PR itself adds:
 
 - C2 does the service side: `uvicorn.Server`, put on `app.state.server`, and exit code 3 (sections 1 and 5).
 - B5 (#32) wired in `bind_host` with `--host auto`, `proxy_headers=False`, `serve.lock` (section 2, Start-up step 1) and the `reset-pin` subcommand (sections 4 and 5).
-- Each remaining piece is wired in as soon as it lands:
-  - the command-line overrides, right after PR #9 and this PR merge;
-  - `load_and_build` and its fallback (section 2, Start-up steps 2 to 4), after B4.
+- The command-line overrides are wired in.
+- The remaining piece, `load_and_build` and its fallback (section 2, Start-up steps 2 to 4), is wired in after B4.
 
 1. [Platform, install paths and ports](#1-platform-install-paths-and-ports)
 2. [Configuration: the base YAML and local.yaml](#2-configuration-the-base-yaml-and-localyaml)
@@ -90,7 +89,7 @@ So a manual run on the product machine is done from an administrator prompt.
 
 **Service (C2)**
 
-This table replaces the draft WinSW file in PR #5.
+This table replaces an earlier draft WinSW file.
 
 | | |
 |---|---|
@@ -414,7 +413,7 @@ This covers a `custom` source, `/api/cameras/test` and `/api/cameras/nvr-channel
 
 **What a camera test answers** (B6)
 
-- Fields that make no URL answer 422 `{code, message}`: `invalid_ip`, `invalid_port`, `invalid_url` (a `file:` URL among them), `invalid_channel`, `single_channel`, `unknown_brand`, `credentials_twice`, `invalid_stream`, `invalid_credentials` (a control character in the user name or password) and `field_too_long`. This replaces the 400 with a Chinese text that `/api/cameras/test` and `/api/cameras/nvr-channels` answered before B6 (decided in the first review of PR #79, item 3). `POST` and `PATCH /api/cameras` check the fields with the same function, in the same order, and answer the same codes, so fields the test accepts are fields a save accepts:
+- Fields that make no URL answer 422 `{code, message}`: `invalid_ip`, `invalid_port`, `invalid_url` (a `file:` URL among them), `invalid_channel`, `single_channel`, `unknown_brand`, `credentials_twice`, `invalid_stream`, `invalid_credentials` (a control character in the user name or password) and `field_too_long`. This replaces the 400 with a Chinese text that `/api/cameras/test` and `/api/cameras/nvr-channels` answered before B6 (decided in code review). `POST` and `PATCH /api/cameras` check the fields with the same function, in the same order, and answer the same codes, so fields the test accepts are fields a save accepts:
   - the address is a bare host or IP address with an optional `:port`; a pasted `rtsp://` or path is `invalid_ip` in both;
   - a `port` out of 1–65535 is `invalid_port` even when the address carries its own `:port`;
   - `stream` is `sub` or `main` (an empty one is `invalid_stream`); a custom URL is one stream, so any `channel` but 1 is `single_channel`;
@@ -577,7 +576,7 @@ Changing the cameras or the zone names rebuilds the pipeline while the server ke
   - `/api/notify/test`.
 - **The rebuilding writes** take no shared hold. Instead, `rebuild()` takes the gate exclusively.
   - They are every write that calls `rebuild()`, and only those. Their paths are kept in one list in `cameras.py`.
-  - Today that list is `POST /api/cameras`, B9's `POST /api/cameras/batch`, `PATCH` and `DELETE /api/cameras/{id}`, and B12's `PATCH /api/zones/{id}`. B12's sensitivity is saved with the rule and does not rebuild. A package that adds a write calling `rebuild()` adds its path to that list in the same PR.
+  - Today that list is `POST /api/cameras`, B9's `POST /api/cameras/batch`, `PATCH` and `DELETE /api/cameras/{id}`, and B12's `PATCH /api/zones/{id}`. B12's sensitivity is saved with the rule and does not rebuild. A package that adds a write calling `rebuild()` adds its path to that list in the same change.
   - `rebuild()` waits for the shared holders to finish. While it holds the gate, other writes answer 503 with `Retry-After: 2`. So no write can land while the pipeline is being replaced, and a rebuild never waits on itself.
   - **A missing entry fails fast.** The middleware marks a shared hold in a context variable. `rebuild()` raises `RuntimeError` when its caller holds one, so a path left off the list fails a test instead of hanging.
 - **Routers never take the gate themselves.**
@@ -701,7 +700,7 @@ async def plain(request: Request, lang: str = "zh", rt: Runtime = Depends(get_ru
   - From B4 on (the first task that returns such errors, `settings_off`), `errDetail` shows `message` when `detail` is an object. In the same change, the error that `api()` throws keeps `code` (section 12). Until then, routers return the English message as a plain string.
   - A plain string `detail` is otherwise only for errors that developers alone will see.
 - **`ChipUnavailable`** (section 8) answers 503 with `Retry-After` set to its `retry_in_s`, or 30 when that is `None`.
-  - `/api/asr` maps it. A9 adds this in its PR.
+  - `/api/asr` maps it.
   - The rule parser and the report already catch language-model errors and fall back to their code-only paths.
 - **Names and times.** JSON field names are snake_case. Times are `ts`, in Unix seconds, as in `/api/events`.
 
@@ -976,7 +975,7 @@ Every model component's `status()` returns at least the following (A3):
 
 **`sayguard/state.py` has `build_state(app) -> dict`**, which builds everything `/api/state` returns.
 
-- This PR adds it, containing today's fields and `config_state`.
+- It returns today's fields and `config_state`.
 - `/api/state` returns it, and C4 calls the same function, so the two always agree.
 - It blocks, so call it with `run_in_threadpool`.
 - Each task adds its own part there:
@@ -1003,7 +1002,7 @@ Existing fields stay, because the dashboard reads them. Fields are only ever add
     "active": ["detector"],              // models running on the chip right now
     "generating": false     // true while llm or asr is in active: detection can slow down (A11 reads it)
   },
-  "config_state": {"code": "ok", "error": null},                                      // this PR; B4 adds "loading"
+  "config_state": {"code": "ok", "error": null},                                      // B4 adds "loading"
   "network": {"lan": false, "public_network": false},                                 // B5
   "cameras": {"cam01": {"fps": …, "online": true, "people": 2, "no_helmet": 0,
                         "reason": null, "offline_since": null,                       // B7 adds reason, offline_since
@@ -1232,7 +1231,7 @@ asr:
 **Where they are called**
 
 - **The language model.** `Pipeline.__init__` keeps building `self.llm`. A8 switches that line to `make_llm(cfg)`. Everything else keeps using `pipe.llm`.
-- **The speech model.** It lives in `app.state.asr` (this PR moved it there from a closure in `create_app`).
+- **The speech model.** It lives in `app.state.asr` (moved there from a closure in `create_app`).
   - A9 switches the line in `server.py` that builds it to `make_asr(cfg)`, and passes `vocabulary=site_vocabulary(current cfg)` on each call.
   - Until then, see section 3 for what a rebuild does with it.
 
@@ -1248,7 +1247,7 @@ Every event has a `kind`:
 Storage and counting:
 
 - `kind` is a new column in `events`, defaulting to `violation`.
-- On upgrade, rows whose `rule_id` starts with `system_` become `system`, and their `verified` is set to `null`. The PR #5 draft wrote them as verified. Their `extra` is not changed, so such old rows can hold two offline events in a row, a `reason` of `no_frames` or `stream_stopped`, and online events without `offline_s`. A camera whose last old camera event is an offline one counts as still offline after the upgrade: once it delivers, it gets one online event, whose `offline_s` can span days.
+- On upgrade, rows whose `rule_id` starts with `system_` become `system`, and their `verified` is set to `null`. An earlier draft wrote them as verified. Their `extra` is not changed, so such old rows can hold two offline events in a row, a `reason` of `no_frames` or `stream_stopped`, and online events without `offline_s`. A camera whose last old camera event is an offline one counts as still offline after the upgrade: once it delivers, it gets one online event, whose `offline_s` can span days.
 - `counts()` and `alerts_24h` count violations only.
 - `/api/events` returns `kind` and `seq` on every row and accepts `?kind=violation|system`.
 - The store also gains `system_count(t0, t1)`, `offline_since()` (section 7), and a `kind` argument on `recent()` and `between()`.
