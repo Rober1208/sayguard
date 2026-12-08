@@ -33,7 +33,7 @@ the setup with exit code 1 and the reason is in the `/LOG` file. Run it by hand:
 ## Does SayGuard work as a service? (C3, #54)
 
 `installer/test_service.ps1` answers it on a PC where SayGuard is installed. Run it in an administrator PowerShell with the UGen300
-plugged in and free (`chip status` on the shared machine, AGENTS.md section 8) and one RTSP camera on the air (laptop 1's fake cameras)
+plugged in and free (no other program using it) and one RTSP camera on the air (laptop 1's fake cameras)
 that SayGuard already has in its settings:
 `powershell -NoProfile -ExecutionPolicy Bypass -File installer\test_service.ps1 -Log C:\temp\c3.txt`.
 It registers the service if it is not there, starts it, and prints PASS, FAIL or SKIP for: the service answers; it is LocalSystem in
@@ -221,9 +221,9 @@ How 1b was run: from the administrator PowerShell, a scheduled task running as S
 We started it through a small logging wrapper script; this is the equivalent without the wrapper:
 
 ```powershell
-$a = New-ScheduledTaskAction -Execute msiexec.exe -Argument '/i C:\c1\HailoRT_5.3.2_windows_installer.msi /qn /norestart ADDLOCAL=ALL /l*v C:\c1\msi.log'
+$a = New-ScheduledTaskAction -Execute msiexec.exe -Argument '/i C:\temp\HailoRT_5.3.2_windows_installer.msi /qn /norestart ADDLOCAL=ALL /l*v C:\temp\msi.log'
 Register-ScheduledTask -TaskName msi-as-system -Action $a -User SYSTEM -RunLevel Highest
-Start-ScheduledTask -TaskName msi-as-system      # then read C:\c1\msi.log and (Get-ScheduledTaskInfo msi-as-system).LastTaskResult
+Start-ScheduledTask -TaskName msi-as-system      # then read C:\temp\msi.log and (Get-ScheduledTaskInfo msi-as-system).LastTaskResult
 ```
 
 Why 3 differs from UGEN300.md: the MSI's script counts the UGen300 devices present before and after
@@ -269,8 +269,8 @@ imported it, and ran the MSI as SYSTEM (no desktop, nobody to answer, as in 1b):
 
 ```powershell
 $sig = Get-AuthenticodeSignature C:\hailo_unpacked\HailoRT\driver\hailo10h_usb\hailokm_usb.cat
-[IO.File]::WriteAllBytes('C:\c1\hailo-signer.cer', $sig.SignerCertificate.Export('Cert'))
-Import-Certificate -FilePath C:\c1\hailo-signer.cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher
+[IO.File]::WriteAllBytes('C:\temp\hailo-signer.cer', $sig.SignerCertificate.Export('Cert'))
+Import-Certificate -FilePath C:\temp\hailo-signer.cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher
 ```
 
 The certificate is Hailo Technologies LTD, thumbprint `4F30BED6FEBB3B569D21C11A67F4C02328BB2DDC`. There was no prompt

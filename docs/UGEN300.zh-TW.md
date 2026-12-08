@@ -80,8 +80,8 @@ finally:
 
 ## 要注意的地方
 
-- **一次只能一個程序用。** 第一個程序在跑時，第二個程序開不起來，設同一個 group id 也一樣。它會收到 `LIBUSB_ERROR_ACCESS`（在 Python 裡是 `HAILO_LIBUSB_FAILURE`），第一個程序不受影響。`python tools/chip.py jobs` 可以看是誰在用。hailo-ollama 也不能和另一個程序共用晶片。同一個程序裡，偵測、語言模型和語音可以一起載入同一個 `VDevice`，但語言模型生成的期間，偵測會停擺（偵測請求逾時），生成結束才恢復。原因（任務 #26 量過）：`LLMGeneratorCompletion.read()` 等下一個 token 時握著 Python 的 GIL，程序裡其他執行緒都不能跑；晶片本身會分時。所以 `sayguard/genai.py` 每次 read 只等幾毫秒，沒有 token 就先 sleep 再問，生成期間偵測會繼續跑，只是變慢。載入模型（`LLM(vdevice, hef)`）和語音的 `generate_all_text` 整個呼叫期間仍握著 GIL。這段時間所有鏡頭都會停住，所以開機後第一次講規則時（兩個模型都要載入），鏡頭可能短暫顯示離線；展示清單規定每次重開後先講一句不要的規則來暖機。
-- **不要用 `ConfiguredInferModel.run()`。** 在 HailoRT 5.3.0 裡它就是不帶 callback 的 `run_async()` 加 `job.wait()`。工作失敗時交給 callback 的錯誤碼，在沒有 callback 時會被丟掉，所以 `run()` 可能照常回傳、看不出出錯，輸出緩衝區裡是什麼就是什麼。先填 NaN 也擋不住：NMS 輸出的 binding 讓工作跑在自己的緩衝區，結束時整塊複製回我們的陣列。5.3 和 5.4 不論成敗都複製，失敗時是 0，所以就算工作失敗，先填的 NaN 也會被蓋掉；5.5.0 只在成功後複製，失敗時 NaN 還在，但 callback 會先收到錯誤。三個版本上擋住失敗工作的，都是 callback 回報的錯誤。「回報成功卻沒寫輸出」也因此分不出來，全 0 就等於沒有偵測到東西。上面範例裡的 NaN 檢查只是防將來有 binding 回報成功卻什麼都沒寫。（讀公開的 v5.3.0 Python 與 binding 原始碼，複製的部分另對照 v5.4.0 與 v5.5.0；共用機裝的 5.3.2 沒比對，也還沒在晶片上重現。）請照上面的寫法用帶 callback 的 `run_async()`；`HailoDetector._run_chunk` 就是這樣做的。
+- **一次只能一個程序用。** 第一個程序在跑時，第二個程序開不起來，設同一個 group id 也一樣。它會收到 `LIBUSB_ERROR_ACCESS`（在 Python 裡是 `HAILO_LIBUSB_FAILURE`），第一個程序不受影響。hailo-ollama 也不能和另一個程序共用晶片。同一個程序裡，偵測、語言模型和語音可以一起載入同一個 `VDevice`，但語言模型生成的期間，偵測會停擺（偵測請求逾時），生成結束才恢復。原因（任務 #26 量過）：`LLMGeneratorCompletion.read()` 等下一個 token 時握著 Python 的 GIL，程序裡其他執行緒都不能跑；晶片本身會分時。所以 `sayguard/genai.py` 每次 read 只等幾毫秒，沒有 token 就先 sleep 再問，生成期間偵測會繼續跑，只是變慢。載入模型（`LLM(vdevice, hef)`）和語音的 `generate_all_text` 整個呼叫期間仍握著 GIL。這段時間所有鏡頭都會停住，所以開機後第一次講規則時（兩個模型都要載入），鏡頭可能短暫顯示離線；展示時每次重開後先講一句不要的規則來暖機。
+- **不要用 `ConfiguredInferModel.run()`。** 在 HailoRT 5.3.0 裡它就是不帶 callback 的 `run_async()` 加 `job.wait()`。工作失敗時交給 callback 的錯誤碼，在沒有 callback 時會被丟掉，所以 `run()` 可能照常回傳、看不出出錯，輸出緩衝區裡是什麼就是什麼。先填 NaN 也擋不住：NMS 輸出的 binding 讓工作跑在自己的緩衝區，結束時整塊複製回我們的陣列。5.3 和 5.4 不論成敗都複製，失敗時是 0，所以就算工作失敗，先填的 NaN 也會被蓋掉；5.5.0 只在成功後複製，失敗時 NaN 還在，但 callback 會先收到錯誤。三個版本上擋住失敗工作的，都是 callback 回報的錯誤。「回報成功卻沒寫輸出」也因此分不出來，全 0 就等於沒有偵測到東西。上面範例裡的 NaN 檢查只是防將來有 binding 回報成功卻什麼都沒寫。（讀公開的 v5.3.0 Python 與 binding 原始碼，複製的部分另對照 v5.4.0 與 v5.5.0；測試主機裝的 5.3.2 沒比對，也還沒在晶片上重現。）請照上面的寫法用帶 callback 的 `run_async()`；`HailoDetector._run_chunk` 就是這樣做的。
 - **不要呼叫 `ConfiguredInferModel.shutdown()`。** 在我們的 UGen300 上它偶爾會逾時，裝置接著透過 USB 重置。不呼叫的話，開關幾百次都正常。
 - **不要把裝置留給垃圾回收。** 沒有釋放就結束也可能重置裝置。它會自己恢復，通常只要幾秒，但那段時間開晶片的人會收到 `HAILO_OUT_OF_PHYSICAL_DEVICES`。
 - **SSH 斷線不會停掉程式。** 程式會繼續跑，也繼續佔著晶片。
@@ -99,26 +99,7 @@ python scripts/load_test.py --cams 4,8 --videos "@work/measurement/hardhat" --sp
 
 `configs/product.yaml` 和兩份展示設定（`demo_helmet.yaml`、`demo_warehouse.yaml`）把用到的模型都放在晶片上，而且在同一個程序裡：偵測（`detector.backend: hailo`）、複核（`verifier.backend: clip_hailo`；倉儲模式沒有安全帽規則，也沒有複核）、語音（`asr.backend: hailo`）和語言模型（`llm.backend: hailo`）。只有開放詞彙物件（YOLO-World）還需要 PyTorch，所以這幾份設定把它關掉。倉庫偵測模型請用 `configs/warehouse.yaml` 和 `hailo/eval_chip.py site`。Python 環境和 HEF 見 [SETUP.zh-TW.md](SETUP.zh-TW.md)。
 
-`scripts/load_test.py` 會開 N 支模擬的 H.265 攝影機（`scripts/fake_cameras.py`），用一份設定（預設 `configs/demo_helmet.yaml`）讓 SayGuard 處理這些畫面，跑的期間把每個 `--speech` 錄音當成口述規則送出，最後把每支鏡頭的每秒張數、警報和複核的延遲、主機 CPU，以及偵測讓晶片忙到什麼程度，寫到 `@work/results/load_test`。晶片忙碌程度是在主機上估算的：每秒批次數乘上一次批次呼叫的時間，這段時間也包含主機自己的處理和 USB 傳輸，所以是上限（HailoRT 的監看功能 `HAILO_MONITOR=1` 在 Windows 上沒有輸出）。請透過 `tools/chip.py start … --wait` 執行。這些是在晶片上量的數字，所以只留在那裡，不放進 repo。要改任何設定值就用 `--set`，例如 `--set verifier.probe=<檔案>`。
-
-## 共用晶片
-
-多人共用的機器要用 `tools/chip.py` 開工。它會顯示誰在用晶片，並幫每個任務標上主人。斷線後任務會繼續跑。你還有任務在跑時，`start` 和 `run` 會擋下新任務，除非加 `--also`；`jobs` 也會列出沒有透過工具開的晶片程式。規則寫在 [CONTRIBUTING.md](../CONTRIBUTING.md)。
-
-要先把 `SAYGUARD_USER` 設成你的名字。如果大家用不同的 `SAYGUARD_WORK` 資料夾，還要把 `SAYGUARD_CHIP_LOCK` 指到同一個共用路徑。
-
-```powershell
-python tools/chip.py status                                  # 誰在用晶片、你有哪些任務
-python tools/chip.py jobs                                    # 開新任務前先看這個
-python tools/chip.py start i6-eval -- python hailo/eval_chip.py helmet
-python tools/chip.py start i6-eval --wait -- python hailo/eval_chip.py helmet   # 排隊等晶片
-python tools/chip.py start i6-test --no-chip -- python -m pytest tests          # 不用晶片
-python tools/chip.py logs i6-eval -f                         # 斷線後接回去
-python tools/chip.py stop i6-eval
-python tools/chip.py run -- hailortcli fw-control identify   # 一分鐘內的短指令
-```
-
-`status` 只看得到有上鎖的程式，所以 `hailortcli` 這類會用到晶片的指令請透過 `chip.py` 跑。
+`scripts/load_test.py` 會開 N 支模擬的 H.265 攝影機（`scripts/fake_cameras.py`），用一份設定（預設 `configs/demo_helmet.yaml`）讓 SayGuard 處理這些畫面，跑的期間把每個 `--speech` 錄音當成口述規則送出，最後把每支鏡頭的每秒張數、警報和複核的延遲、主機 CPU，以及偵測讓晶片忙到什麼程度，寫到 `@work/results/load_test`。晶片忙碌程度是在主機上估算的：每秒批次數乘上一次批次呼叫的時間，這段時間也包含主機自己的處理和 USB 傳輸，所以是上限（HailoRT 的監看功能 `HAILO_MONITOR=1` 在 Windows 上沒有輸出）。這些是在晶片上量的數字，所以只留在測試機上，不放進 repo。要改任何設定值就用 `--set`，例如 `--set verifier.probe=<檔案>`。
 
 ## 官方資源
 

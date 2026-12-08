@@ -162,8 +162,7 @@ resumes by itself when the chip is free. `python hailo/eval_chip.py helmet` (or 
 detector) measures accuracy on the validation split and writes to `@work/results`. The `site.yaml` override
 changes only the detector. The product and hard-hat demo profiles also run CLIP, Whisper and Qwen on the chip.
 
-On your own test PC, stop your SayGuard service before the Stage II load test. On the shared machine,
-queue the job as described in [Sharing the chip](UGEN300.md#sharing-the-chip). Use the measurement clips
+On your own test PC, stop your SayGuard service before the Stage II load test. Use the measurement clips
 above and record a spoken rule as `@work/measurement/rule.wav`. Results stay in `@work/results/load_test`.
 
 ```powershell

@@ -6,7 +6,7 @@
 
 ## 自製安全帽模式的備用串流（十段 Mixkit 影片）
 
-需要自己做串流時，依下表準備十段 [Mixkit](https://mixkit.co/) 影片（見[筆電上機測試](LAPTOP_TEST.zh-TW.md)第 2 節第 6 步）。十段影片都採用 [Mixkit Stock Video Free License](https://mixkit.co/license/#videoFree)，可免署名。`scripts/make_streams.py` 會從表列的起點剪出 60 秒，不足的部分用循環播放補滿，輸出為寬 960 px、10 fps 的無聲影片。
+需要自己做串流時，依下表準備十段 [Mixkit](https://mixkit.co/) 影片。十段影片都採用 [Mixkit Stock Video Free License](https://mixkit.co/license/#videoFree)，可免署名。`scripts/make_streams.py` 會從表列的起點剪出 60 秒，不足的部分用循環播放補滿，輸出為寬 960 px、10 fps 的無聲影片。
 
 | 攝影機 | 名稱 | Mixkit 影片 | 存檔名稱 | 起點（秒） | 授權 |
 |---|---|---|---|---|---|
@@ -34,7 +34,7 @@
 
 ## 倉庫模式：NVIDIA PhysicalAI-SmartSpaces 場景
 
-倉庫模式使用 **NVIDIA PhysicalAI-SmartSpaces，MTMC_Tracking_2026**：一組合成倉庫場景，以時間同步、已校正、視野互相重疊的 1080p 30 fps 攝影機拍攝，附平面圖和標準答案，授權為 **CC BY 4.0**（[資料集說明頁](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces)）。出處標示："NVIDIA PhysicalAI-SmartSpaces (MTMC_Tracking_2026), CC BY 4.0"；修改內容：每 3 張影格保留 1 張（10 fps）、縮放到 1280 px、加上 SayGuard 的標示和人臉馬賽克。現場展示（[`configs/demo.yaml`](../configs/demo.yaml)）時，筆電 1 串流 `train/Warehouse_009` 的 12 支攝影機，筆電 2 從自己的硬碟播放 `train/Warehouse_010` 的第 0、5、10 支。`train/Warehouse_010` 是保留測試場景：只在兩台 demo 筆電上播，不拿來調任何參數（隊長 12/2）。所有用到的 SmartSpaces 場景（包括偵測模型的訓練場景）見 [LICENSES.zh-TW.md](LICENSES.zh-TW.md)。
+倉庫模式使用 **NVIDIA PhysicalAI-SmartSpaces，MTMC_Tracking_2026**：一組合成倉庫場景，以時間同步、已校正、視野互相重疊的 1080p 30 fps 攝影機拍攝，附平面圖和標準答案，授權為 **CC BY 4.0**（[資料集說明頁](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces)）。出處標示："NVIDIA PhysicalAI-SmartSpaces (MTMC_Tracking_2026), CC BY 4.0"；修改內容：每 3 張影格保留 1 張（10 fps）、縮放到 1280 px、加上 SayGuard 的標示和人臉馬賽克。現場展示（[`configs/demo.yaml`](../configs/demo.yaml)）時，筆電 1 串流 `train/Warehouse_009` 的 12 支攝影機，筆電 2 從自己的硬碟播放 `train/Warehouse_010` 的第 0、5、10 支。`train/Warehouse_010` 是保留測試場景：只在兩台 demo 筆電上播，不拿來調任何參數（12/2 決定）。所有用到的 SmartSpaces 場景（包括偵測模型的訓練場景）見 [LICENSES.zh-TW.md](LICENSES.zh-TW.md)。
 
 ### 轉成串流的場景
 
@@ -79,7 +79,7 @@ python scripts/make_site_streams.py train/Warehouse_009     # 影格鎖定的 10
 
 ## 展示素材包（展示筆電 1）
 
-現場展示時，展示筆電 1 的八路「攝影機」都播放錄影（安全帽模式，見 [DEMO_CHECKLIST.md](DEMO_CHECKLIST.md)）。素材包由 [`configs/demo_footage.yaml`](../configs/demo_footage.yaml) 描述：每路攝影機一筆，記錄來源頁面、授權和署名文字。倉庫模式不在素材包裡：筆電 2 直接播自己硬碟上的 Warehouse_009（[`configs/demo_warehouse.yaml`](../configs/demo_warehouse.yaml)）。影片本身不放在這個 repo；轉好的檔案放在隊上的雲端，路徑私下給 lead。
+現場展示時，展示筆電 1 的八路「攝影機」都播放錄影（安全帽模式）。素材包由 [`configs/demo_footage.yaml`](../configs/demo_footage.yaml) 描述：每路攝影機一筆，記錄來源頁面、授權和署名文字。倉庫模式不在素材包裡：筆電 2 直接播自己硬碟上的 Warehouse_009（[`configs/demo_warehouse.yaml`](../configs/demo_warehouse.yaml)）。影片本身不放在這個 repo；轉好的檔案存放在私人空間。
 
 | 步驟 | 指令 | 做什麼 |
 |---|---|---|
@@ -92,12 +92,12 @@ python scripts/make_site_streams.py train/Warehouse_009     # 影格鎖定的 10
 
 | 規則 | 原因 |
 |---|---|
-| 每支影片都寫明來源頁面、授權、授權全文網址和署名文字 | 使用前由 lead 審過授權；下面的署名頁照抄這些內容 |
-| 素材包不放保留測試場景（W010、W013、W015、W018、W019、W022）；真要放，該支必須標 `use: demo-laptops-only` | 保留場景只能放在兩台展示筆電，不能放共用晶片機，也不能拿來調參數；所以倉庫模式改播 Warehouse_009（lead，#53） |
-| Mixkit 影片只拿來展示：不拿來校準、調門檻或量數字 | Mixkit 授權禁止拿來訓練或改進 AI（lead 11/14 審授權，#44） |
+| 每支影片都寫明來源頁面、授權、授權全文網址和署名文字 | 使用前先審過授權；下面的署名頁照抄這些內容 |
+| 素材包不放保留測試場景（W010、W013、W015、W018、W019、W022）；真要放，該支必須標 `use: demo-laptops-only` | 保留場景只能放在兩台展示筆電，而且不能拿來調參數；所以倉庫模式改播 Warehouse_009（#53） |
+| Mixkit 影片只拿來展示：不拿來校準、調門檻或量數字 | Mixkit 授權禁止拿來訓練或改進 AI（11/14 審授權，#44） |
 | 工地模式的影片手動下載到 `<work dir>/videos/raw`（見上面「取得影片」） | Mixkit 禁止用腳本下載 |
-| 每支影片都燒上 "Simulated scene: Mixkit stock footage, actors" | Mixkit 授權禁止對畫面裡的真人做不實或誤導的描述：他們是演員，而展示會對他們跳「沒戴安全帽」的警示（lead 11/14 審授權，#44） |
-| 人臉照原樣播放：不做人臉檢查、不打碼 | 隊長 11/14 的決定（#44） |
+| 每支影片都燒上 "Simulated scene: Mixkit stock footage, actors" | Mixkit 授權禁止對畫面裡的真人做不實或誤導的描述：他們是演員，而展示會對他們跳「沒戴安全帽」的警示（11/14 審授權，#44） |
+| 人臉照原樣播放：不做人臉檢查、不打碼 | 11/14 的決定（#44） |
 
 ### 展示素材署名
 
@@ -116,4 +116,4 @@ python scripts/make_site_streams.py train/Warehouse_009     # 影格鎖定的 10
 | cam07 | Aisle | <https://mixkit.co/free-stock-video/young-worker-doing-inventory-4705/> |
 | cam08 | Dock | <https://mixkit.co/free-stock-video/courier-worker-preparing-boxes-on-a-loading-truck-31346/> |
 
-上列授權抄自本頁和 [LICENSES.zh-TW.md](LICENSES.zh-TW.md)；Mixkit 授權由 lead 在 11/14 審過。
+上列授權抄自本頁和 [LICENSES.zh-TW.md](LICENSES.zh-TW.md)；Mixkit 授權在 11/14 審過。

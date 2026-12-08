@@ -20,7 +20,7 @@
 
 ## 測試 Windows 服務（C3，#54）
 
-在已安裝 SayGuard 的電腦上接好 UGen300，並讓設定裡至少一路 RTSP 攝影機持續送影像（可以用筆電 1 的模擬攝影機）。確認晶片沒被其他程式占用，共用機依 `AGENTS.md` 第 8 節用 `chip status` 確認。從專案根目錄開系統管理員 PowerShell，執行下列指令（`C:\temp` 須已存在）。
+在已安裝 SayGuard 的電腦上接好 UGen300，並讓設定裡至少一路 RTSP 攝影機持續送影像（可以用筆電 1 的模擬攝影機）。確認晶片沒被其他程式占用。從專案根目錄開系統管理員 PowerShell，執行下列指令（`C:\temp` 須已存在）。
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File installer\test_service.ps1 -Log C:\temp\c3.txt
@@ -145,9 +145,9 @@ msiexec /i HailoRT_5.3.2_windows_installer.msi /qn /norestart ADDLOCAL=ALL
 1b 怎麼跑的：從系統管理員 PowerShell 建一個用 SYSTEM 執行的排程工作，跑同一行 msiexec 指令。我們是透過一個會記紀錄的小腳本啟動的；不用那個腳本的等效寫法是：
 
 ```powershell
-$a = New-ScheduledTaskAction -Execute msiexec.exe -Argument '/i C:\c1\HailoRT_5.3.2_windows_installer.msi /qn /norestart ADDLOCAL=ALL /l*v C:\c1\msi.log'
+$a = New-ScheduledTaskAction -Execute msiexec.exe -Argument '/i C:\temp\HailoRT_5.3.2_windows_installer.msi /qn /norestart ADDLOCAL=ALL /l*v C:\temp\msi.log'
 Register-ScheduledTask -TaskName msi-as-system -Action $a -User SYSTEM -RunLevel Highest
-Start-ScheduledTask -TaskName msi-as-system      # 之後看 C:\c1\msi.log 和 (Get-ScheduledTaskInfo msi-as-system).LastTaskResult
+Start-ScheduledTask -TaskName msi-as-system      # 之後看 C:\temp\msi.log 和 (Get-ScheduledTaskInfo msi-as-system).LastTaskResult
 ```
 
 為什麼 3 跟 UGEN300 的紀錄不同：MSI 的腳本會在前後各數一次插著的 UGen300（`instanceFilter='USB\VID_0B05&PID_1D6F*'`；這裡兩次都是 0）。沒插板子時 pnputil 沒有裝置可以綁，所以回 0。UGEN300 的紀錄來自接著 UGen300 的機器，所以我們認為 259 失敗要有裝置在才會出現，但還沒證實。腳本保留刪除那一步，因為那是在真的硬體上成功過的順序。插著板子時，`/delete-driver /uninstall` 也會把驅動從裝置上拿掉，直到 MSI 再裝回去，而且可能要求重新開機（這時腳本回 3010）；這部分還沒測。
@@ -172,8 +172,8 @@ Start-ScheduledTask -TaskName msi-as-system      # 之後看 C:\c1\msi.log 和 (
 
 ```powershell
 $sig = Get-AuthenticodeSignature C:\hailo_unpacked\HailoRT\driver\hailo10h_usb\hailokm_usb.cat
-[IO.File]::WriteAllBytes('C:\c1\hailo-signer.cer', $sig.SignerCertificate.Export('Cert'))
-Import-Certificate -FilePath C:\c1\hailo-signer.cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher
+[IO.File]::WriteAllBytes('C:\temp\hailo-signer.cer', $sig.SignerCertificate.Export('Cert'))
+Import-Certificate -FilePath C:\temp\hailo-signer.cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher
 ```
 
 憑證是 Hailo Technologies LTD，指紋 `4F30BED6FEBB3B569D21C11A67F4C02328BB2DDC`。沒有跳提示，MSI 回 **0**。這和在提示裡勾「永遠信任」加進去的是同一筆。

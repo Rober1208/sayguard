@@ -10,15 +10,9 @@
 
 這份文件是三個包彼此的約定，程式照這份文件寫。
 
-**要改這裡的任何東西，先告訴 lead**（`python tools/team.py say "…" --to lead --issue <N>`）。lead 改好文件，程式再跟著改。
-
 **這份文件和任務本身的寫法不一致時，以這份文件為準**；刻意取代任務寫法的地方，都會寫「取代」。
 
-誰負責哪些檔案寫在 `OWNERS`。
-
 括號裡的任務代號（例如（B4））代表由那張任務實作；沒標代號的，就是 PR #9 和這個 PR 合併後程式已經這樣運作。
-
-PR #9 帶進 UGen300 後端、`sayguard/chiplock.py`、`tools/chip.py`、`docs/UGEN300.md`，以及 `/api/state` 的 `detector_state`。請先合併 PR #9，再合併這份文件。
 
 這個 PR 本身加上：
 
@@ -26,11 +20,11 @@ PR #9 帶進 UGen300 後端、`sayguard/chiplock.py`、`tools/chip.py`、`docs/U
 - `sayguard/state.py`（第 7 節）；
 - `sayguard/codes.py`（第 6 節）。
 
-**`sayguard/__main__.py`** 由 c1 和 lead 共管：
+**`sayguard/__main__.py`** 分成幾部分接上：
 
 - C2 負責服務那一側：`uvicorn.Server`、把它放在 `app.state.server`，以及結束代碼 3（第 1、5 節）。
 - B5（#32）已經接上：`bind_host` 和 `--host auto`、`proxy_headers=False`、`serve.lock`（第 2 節「啟動」第 1 步），以及 `reset-pin` 子指令（第 4、5 節）。
-- 其他部分由 lead 在各項功能上線時接上：
+- 其他部分在各項功能上線時接上：
   - 命令列覆寫參數：PR #9 和這個 PR 合併後立刻接；
   - `load_and_build` 和它的退回機制（第 2 節「啟動」第 2～4 步）：B4 之後。
 
@@ -138,7 +132,7 @@ CI 的單元測試跑在 Linux 上，所以呼叫 Windows API 的程式，在測
 這條規則要成立，靠兩件事：
 
 - **服務 SID 類型**（見上表）。Windows 只對 SID 類型是 `unrestricted` 或 `restricted` 的服務套用限定服務的規則。
-- **Python 子程序。** C5 要在筆電 2 上確認，這條規則也涵蓋服務包裝程式啟動的 Python 程序；不涵蓋的話，先告訴 lead 再換做法。
+- **Python 子程序。** C5 要在筆電 2 上確認，這條規則也涵蓋服務包裝程式啟動的 Python 程序；不涵蓋的話，C5 換別的做法並更新這份文件。
 
 其他規則：
 
@@ -153,8 +147,8 @@ CI 的單元測試跑在 Linux 上，所以呼叫 Windows API 的程式，在測
 |---|---|
 | `SAYGUARD_WORK` | 資料資料夾。預設 `D:/ugen-work`。 |
 | `SAYGUARD_CHIP_LOCK` | 晶片鎖檔。預設 `<SAYGUARD_WORK>/chip.lock`。 |
-| `SAYGUARD_USER` | 誰在用晶片，`tools/chip.py` 會顯示。共用開發機時用。 |
-| `SAYGUARD_CHIP_HELD` | 由 `tools/chip.py` 設給它代為執行的指令，不要自己設。 |
+| `SAYGUARD_USER` | 記為晶片鎖持有者的名字。預設是登入的使用者名稱，通常不用設。 |
+| `SAYGUARD_CHIP_HELD` | 由外部的晶片排程包裝程式設定，表示它已替所執行的指令拿著晶片鎖。不要設它。 |
 | `SAYGUARD_SERVICE` | （C2）由服務包裝程式啟動時是 `1`。這時要求重啟會讓程序結束（第 5 節）。 |
 | `SAYGUARD_TEST_SECRETS` | （B4）設成 `1` 時，測試可以不用 DPAPI 存祕密（第 3 節）。只給測試用。 |
 
@@ -199,7 +193,7 @@ local_file: "@work/state-product/local.yaml"
 | 設定檔 | 狀態資料夾 |
 |---|---|
 | `configs/product.yaml`（C5） | `@work/state-product/` |
-| b1 的 `configs/demo_*.yaml` 執行設定，例如 `configs/demo_wizard.yaml` | `@work/state-demo_wizard/` |
+| `configs/demo_*.yaml` 執行設定，例如 `configs/demo_wizard.yaml` | `@work/state-demo_wizard/` |
 | `configs/dev_local.yaml`（B4） | `@work/state-dev_local/` |
 | 8001 埠第二個 SayGuard 的設定檔（B14） | `@work/state-<它的名稱>/` |
 
@@ -248,7 +242,7 @@ load_and_build(config_path, overrides, use_local=True) -> (cfg, pipe)   # 建構
 - **`apply_overrides`** 把命令列的覆寫參數（點號分隔的鍵，例如來自 `serve --backend hailo`）轉成巢狀的鍵。
 - **`load_and_build`** 讀設定（`use_local` 是 false 時不讀 `local.yaml`），套用覆寫參數，建好 pipeline，兩個一起回傳。建構失敗就丟例外，本身沒有退路，由下面的呼叫端決定怎麼退。
 
-**啟動**（在 `__main__.py`；第 1 步是 B5 的，第 2～4 步是 lead 的）：
+**啟動**（在 `__main__.py`）：
 
 1. 基礎設定有設 `local_file` 時，先鎖住那個檔案所在資料夾裡的 `serve.lock`，一直拿到程序結束：
    - 鎖法跟 `sayguard/chiplock.py` 一樣，直接鎖那個路徑；`SAYGUARD_CHIP_HELD` 不能跳過它。程序不論怎麼結束，鎖都會自動放開。
@@ -281,24 +275,24 @@ load_and_build(config_path, overrides, use_local=True) -> (cfg, pipe)   # 建構
 - `lan` 在下次啟動時生效（第 5 節）。
 - 規則的靈敏度（B12）不是 `local.yaml` 裡的設定，而是 `rules_file` 裡每條規則的欄位（見下方），所以不用重建，沒有 `local_file` 的設定檔也能用。
 
-**最上層的鍵。** 每個鍵只有一個負責人，各包只寫自己的鍵：
+**最上層的鍵。** 每個鍵只由負責它的那部分程式寫入：
 
-| 鍵 | 負責 | 內容 |
-|---|---|---|
-| `cameras` | b1（B4） | 攝影機清單（第 3 節） |
-| `camera_next` | b1（B4） | 下一支攝影機 id 的編號。一定大於 `local.yaml`、基礎設定、`rules_file` 裡的規則和 `events_db` 事件中出現過的最大 `camNN`，所以 id 不會重複使用，壞掉的 `local.yaml` 被移開後也一樣。 |
-| `zones` | b1（B12） | 區域名稱，合併進基礎設定的 `zones`：`{<區域 id>: {zh, en}}`，由 `PATCH /api/zones/{id}` 寫入（見下方） |
-| `shifts` | b1（B12） | 班別（格式見下方） |
-| `sensitivity` | b1（B12） | 不使用。B12 把靈敏度做成每條規則的欄位（見下方）。 |
-| `setup` | b1（B8） | 設定精靈的進度和選的模式 |
-| `alarm` | b1（B3） | 警報音設定 |
-| `lan` | b1（B5） | `enabled: true \| false`（第 5 節） |
-| `auth` | b1（B5） | API 金鑰的雜湊（第 4 節）。PIN 不放這裡，B5 另外存一個檔在狀態資料夾。 |
-| `peers` | b1（B14） | 其他 SayGuard 主機和它們的金鑰。金鑰屬於要保存的祕密（第 3 節）。 |
-| `notify` | c1（C6） | 警報出口，以及哪些警報送給誰（第 11 節） |
-| `dashboard` | b1（B16） | `chip_numbers: auto \| hide \| show`。`hide` 時，dashboard、畫面格和狀態頁都不顯示晶片的數字：幀率、每批或每次的耗時、容量和負載估計。`auto` 是預設（沒寫或寫了不認得的值也算）：這份設定只要有模型在 UGen300 上跑，就隱藏。這裡的「在 UGen300 上跑」指偵測、語言模型或語音的 backend 是 `hailo`，或複核是 `clip_hailo`。晶片上量到的數字不對外公開（AGENTS.md 第 8 節第 9 條）。`/api/config` 用 `hide_chip_numbers` 告訴 dashboard 結果；`/api/state` 的數字一個都不少。通常寫在基礎設定，不寫在 `local.yaml`。 |
+| 鍵 | 內容 |
+|---|---|
+| `cameras` | 攝影機清單（第 3 節） |
+| `camera_next` | 下一支攝影機 id 的編號。一定大於 `local.yaml`、基礎設定、`rules_file` 裡的規則和 `events_db` 事件中出現過的最大 `camNN`，所以 id 不會重複使用，壞掉的 `local.yaml` 被移開後也一樣。 |
+| `zones` | 區域名稱，合併進基礎設定的 `zones`：`{<區域 id>: {zh, en}}`，由 `PATCH /api/zones/{id}` 寫入（見下方） |
+| `shifts` | 班別（格式見下方） |
+| `sensitivity` | 不使用。B12 把靈敏度做成每條規則的欄位（見下方）。 |
+| `setup` | 設定精靈的進度和選的模式 |
+| `alarm` | 警報音設定 |
+| `lan` | `enabled: true \| false`（第 5 節） |
+| `auth` | API 金鑰的雜湊（第 4 節）。PIN 不放這裡，B5 另外存一個檔在狀態資料夾。 |
+| `peers` | 其他 SayGuard 主機和它們的金鑰。金鑰屬於要保存的祕密（第 3 節）。 |
+| `notify` | 警報出口，以及哪些警報送給誰（第 11 節） |
+| `dashboard` | `chip_numbers: auto \| hide \| show`。`hide` 時，dashboard、畫面格和狀態頁都不顯示晶片的數字：幀率、每批或每次的耗時、容量和負載估計。`auto` 是預設（沒寫或寫了不認得的值也算）：這份設定只要有模型在 UGen300 上跑，就隱藏。這裡的「在 UGen300 上跑」指偵測、語言模型或語音的 backend 是 `hailo`，或複核是 `clip_hailo`。晶片上量到的數字不對外公開。`/api/config` 用 `hide_chip_numbers` 告訴 dashboard 結果；`/api/state` 的數字一個都不少。通常寫在基礎設定，不寫在 `local.yaml`。 |
 
-其他最上層的鍵會蓋過基礎設定裡同名的鍵。要新增前先告訴 lead，好在這張表加一列。
+其他最上層的鍵會蓋過基礎設定裡同名的鍵。新增的鍵要先在這張表加一列再使用。
 
 **班別。** C6 要依班別決定警報送給誰，B12 負責編輯班別，所以格式在這裡先定好：
 
@@ -318,7 +312,7 @@ shifts:
 - `start` 不能等於 `end`。
 - 班別重疊時，某個時間點算在清單裡第一個符合的班別。
 
-`sayguard/shifts.py`（b1，B12 寫的）提供 `current_shift(cfg, ts) -> str | None`，每次呼叫都從 `effective(cfg)` 讀，所以改了班別馬上算數。這是給 C6（#41）用的，C6 現在還沒呼叫它。它不會丟例外：一時讀不到設定時（`local.yaml` 被其他程式開著、基礎設定檔被移走或壞掉），用預設班別，`GET /api/shifts` 的 `error` 會說明原因。
+`sayguard/shifts.py`（B12）提供 `current_shift(cfg, ts) -> str | None`，每次呼叫都從 `effective(cfg)` 讀，所以改了班別馬上算數。這是給 C6（#41）用的，C6 現在還沒呼叫它。它不會丟例外：一時讀不到設定時（`local.yaml` 被其他程式開著、基礎設定檔被移走或壞掉），用預設班別，`GET /api/shifts` 的 `error` 會說明原因。
 
 - **預設值。** `local.yaml` 和基礎設定都沒有 `shifts` 時，用這三班：早班（`day`）06:00–14:00、中班（`evening`）14:00–22:00、夜班（`night`）22:00–06:00。
 - **檢查。** `id` 符合 `[a-z0-9_]+`（最多 32 個字元）而且不重複。`name` 要有 `zh` 或 `en`（或兩個都有），每個 2 到 20 個字、不能有控制字元或壞掉的字元（落單的 UTF-16 半個字）。1 到 8 個班別：空的清單會讓 C6 沒有班別可依，而且在 dashboard 上沒辦法回到預設值。`start`、`end` 是 `HH:MM`；`24:00` 存成 `00:00`。手寫的 `local.yaml` 可以不加引號：YAML 1.1 會把 `23:00` 讀成 60 進位的數字 1380（`07:00` 還是文字），程式會把它轉回 23:00。比 60 小的數字（`start: 22`）是只寫了小時，會被拒絕；送到 `PUT /api/shifts` 的數字也一律拒絕。
@@ -403,7 +397,7 @@ shifts:
 
 - 填好的網址只存在記憶體裡，不寫進檔案、log 或 API 回應；也絕對不要把設定整個寫進 log。
 - **密碼在這台電腦解不開的攝影機**，照樣留在攝影機清單裡，但 `source: None`、`needs_password: True`。
-  - pipeline 不啟動 `source` 是 `None` 的攝影機；`pipeline.py` 的這個檢查由 lead 在 B4 需要之前加好。
+  - pipeline 不啟動 `source` 是 `None` 的攝影機；`pipeline.py` 的這個檢查在 B4 需要之前加好。
   - `build_state`（B4）把它列成 `online: false`、`reason: "needs_password"`（第 7 節）。
 
 **SayGuard 依請求去開的網址**
@@ -420,7 +414,7 @@ shifts:
 
 **攝影機測試回什麼**（B6）
 
-- 欄位組不出網址時回 422 `{code, message}`：`invalid_ip`、`invalid_port`、`invalid_url`（包括 `file:` 網址）、`invalid_channel`、`single_channel`、`unknown_brand`、`credentials_twice`、`invalid_stream`、`invalid_credentials`（帳號或密碼裡有控制字元）、`field_too_long`。這取代 B6 之前 `/api/cameras/test` 和 `/api/cameras/nvr-channels` 回的 400 加中文字串（lead 在 PR #79 初審第 3 點的決定）。`POST` 和 `PATCH /api/cameras` 用同一個函式、同樣的順序檢查欄位，回同樣的 code，所以測試接受的欄位，存檔也接受：
+- 欄位組不出網址時回 422 `{code, message}`：`invalid_ip`、`invalid_port`、`invalid_url`（包括 `file:` 網址）、`invalid_channel`、`single_channel`、`unknown_brand`、`credentials_twice`、`invalid_stream`、`invalid_credentials`（帳號或密碼裡有控制字元）、`field_too_long`。這取代 B6 之前 `/api/cameras/test` 和 `/api/cameras/nvr-channels` 回的 400 加中文字串（PR #79 初審第 3 點的決定）。`POST` 和 `PATCH /api/cameras` 用同一個函式、同樣的順序檢查欄位，回同樣的 code，所以測試接受的欄位，存檔也接受：
   - 位址只填主機或 IP，可加 `:通訊埠`；貼上 `rtsp://` 或路徑，兩邊都是 `invalid_ip`；
   - `port` 不在 1–65535 時是 `invalid_port`，就算位址裡自己帶了 `:通訊埠` 也一樣；
   - `stream` 只能是 `sub` 或 `main`（空字串是 `invalid_stream`）；自訂網址是單一串流，`channel` 不是 1 就是 `single_channel`；
@@ -560,7 +554,7 @@ rtsp://cam-host:554/user={user}&password={password}&channel=1&stream=1.sdp
 - **改了送往哪裡，祕密就清掉。** PATCH 改了攝影機的 `ip`、`port`、`brand` 或 `source`，或改了其他主機的網址，卻沒有再附上祕密時，舊的會被清掉。否則改個位址，舊密碼就被送到新的主機去了。
 - **在這台電腦解不開的祕密**（例如狀態資料夾是從別台電腦複製過來的）當成沒有：攝影機顯示 `needs_password`；其他主機和 webhook 出口則暫停，標成 `needs_secret: true`，等老闆重新輸入。
 
-### 祕密保存：`sayguard/dpapi.py`（b1，B4）
+### 祕密保存：`sayguard/dpapi.py`（B4）
 
 ```python
 protect(secret: str) -> str       # "dpapi:<base64>"
@@ -612,7 +606,7 @@ unprotect(token: str) -> str      # 讀不了的一律丟 ValueError
 
 - **建構失敗不能漏東西。**
   - `Pipeline.__init__` 和 `SitePipeline.__init__` 失敗時，要先關掉已經開啟的東西（包括晶片 handle）再丟出例外。
-  - `pipeline.py`、`site_pipeline.py` 是 lead 的檔案，lead 會在 B4 需要之前加好。
+  - 這會在 B4 需要之前加進 `pipeline.py`、`site_pipeline.py`。
   - B4 也要在建構前先檢查攝影機欄位。
 - **關閉和重建絕不重疊。**
   - 關閉的處理函式先設 `app.state.stopping`，再等重建鎖，最多等 30 秒，然後停掉當下的 pipeline。
@@ -641,7 +635,7 @@ unprotect(token: str) -> str      # 讀不了的一律丟 ValueError
 - **語音模型**
   - 它屬於整個程序，不屬於 pipeline（第 9 節），放在 `app.state.asr`。
   - A9 讓 `transcribe` 每次呼叫都能帶詞彙之前，如果重建改變了 `site_vocabulary(cfg)`，B4 就把 `app.state.asr` 設成 `None`。它本來就是用到才載入，下一次 `/api/asr` 會用新詞彙重建。
-  - B4 不在 `asr.py`（a1 的檔案）加任何方法。
+  - B4 不在 `asr.py` 加任何方法。
 
 **B4 的測試**
 
@@ -670,17 +664,16 @@ unprotect(token: str) -> str      # 讀不了的一律丟 ValueError
 
 - `server.py` 只加一行 `app.include_router(…)`。包裡有背景工作的，另外在啟動時加一行 `start(app)`、關閉時加一行 `stop()`。
 - `web/index.html` 只加一行 script（第 12 節）。
-- 這兩個檔案都是 b1 的。請 b1 幫你加，或自己加，並在 PR 裡用 `team.py say --to b1` 告訴 b1。
 
-| 模組 | 路徑前綴 | 負責 |
-|---|---|---|
-| `sayguard/cameras.py` | `/api/cameras` | b1（B4） |
-| `sayguard/auth.py` | `/api/auth` | b1（B5） |
-| `sayguard/wizard.py` | `/api/setup` | b1（B8） |
-| `sayguard/peers.py` | `/api/peers` | b1（B14） |
-| `sayguard/status.py` | `/api/status` | c1（C4） |
-| `sayguard/notify.py` | `/api/notify` | c1（C6） |
-| `sayguard/server.py` | 現在已有的端點 | b1 |
+| 模組 | 路徑前綴 |
+|---|---|
+| `sayguard/cameras.py` | `/api/cameras` |
+| `sayguard/auth.py` | `/api/auth` |
+| `sayguard/wizard.py` | `/api/setup` |
+| `sayguard/peers.py` | `/api/peers` |
+| `sayguard/status.py` | `/api/status` |
+| `sayguard/notify.py` | `/api/notify` |
+| `sayguard/server.py` | 現在已有的端點 |
 
 **Router 不能留著一開始拿到的 pipeline**，每次請求都要拿當下的那一個：
 
@@ -715,10 +708,10 @@ async def plain(request: Request, lang: str = "zh", rt: Runtime = Depends(get_ru
 - **錯誤訊息**
   - dashboard 會把字串形式的 `detail` 原封不動顯示出來（`app.js` 的 `errDetail`）。
   - 所以老闆會看到的錯誤，用 `HTTPException(status, {"code": "<snake_case>", "message": "<白話英文>"})`，由該包自己的前端依 `code` 翻譯。
-  - b1 在 B4 裡讓 `errDetail` 在 `detail` 是物件時顯示 `message`，因為 B4 是第一個回這種錯誤（`settings_off`）的任務；同一個變更裡，也讓 `api()` 丟出的例外保留 `code`（第 12 節）。在那之前，router 用純字串回英文訊息。
+  - B4 讓 `errDetail` 在 `detail` 是物件時顯示 `message`，因為 B4 是第一個回這種錯誤（`settings_off`）的任務；同一個變更裡，也讓 `api()` 丟出的例外保留 `code`（第 12 節）。在那之前，router 用純字串回英文訊息。
   - 除此之外，純字串的 `detail` 只用在只有開發者會看到的錯誤。
 - **`ChipUnavailable`**（第 8 節）一律回 503，`Retry-After` 帶它的 `retry_in_s`；是 `None` 時帶 30。
-  - `/api/asr` 的轉換由 A9 在它的 PR 裡加上，並告訴 b1。
+  - `/api/asr` 的轉換由 A9 在它的 PR 裡加上。
   - 規則解析和日報本來就會接住語言模型的錯誤，改走純程式的做法。
 - **名稱和時間**：JSON 欄位名稱用 snake_case；時間用 `ts`，單位是 Unix 秒，跟 `/api/events` 一樣。
 
@@ -745,7 +738,7 @@ async def plain(request: Request, lang: str = "zh", rt: Runtime = Depends(get_ru
 - **沒設 `local_file` 的設定檔**沒有登入：本機請求什麼都能做。區網來的請求回 403 `lan_off`，但 `/`、`/static/…`、`/favicon.ico` 的讀取照樣開放，頁面本身才載得出來；登入、登出、setup 太大的請求先回 413；WebSocket 用 1008 關閉。
 - **WebSocket**（目前沒有任何包有）：Host 必須是 LocalGuard 接受的，有送 `Origin` 時必須同站（瀏覽器一定會送），本機也一樣，因為瀏覽器對 WebSocket 不套同源規則，而 LocalGuard 只檢查 http 請求。符合之後，本機可以連，區網要有 session。金鑰不能讓 WebSocket 連進來；區網來的如果帶了對不上任何金鑰的 `X-SayGuard-Key`，也一樣關閉（本機的不看金鑰）。其他的在端點看到之前就用 1008 關閉。
 - session 檔或 `local.yaml` 暫時讀不到時，本機的讀取照樣放行、不認身分（守衛電腦的 dashboard 才能繼續輪詢 `/api/state`）；需要知道是誰的請求回 503 `settings_busy`。
-- D5 說口述規則只在本機用。伺服器不擋區網來的 `/api/asr`（有 session 或 `write` 金鑰就能送音訊）；這條規則靠瀏覽器成立：區網上的頁面是純 HTTP，瀏覽器不給麥克風（lead 11/16 在 #13）。
+- D5 說口述規則只在本機用。伺服器不擋區網來的 `/api/asr`（有 session 或 `write` 金鑰就能送音訊）；這條規則靠瀏覽器成立：區網上的頁面是純 HTTP，瀏覽器不給麥克風（#13 的決定）。
 
 **什麼算「本機」**
 
@@ -996,7 +989,7 @@ PIN 檔存在但讀不到，在這裡算成沒有能用的 PIN：非 loopback �
 - 這個 PR 已經加上，內容是現有的欄位加上 `config_state`。
 - `/api/state` 回傳它，C4 也呼叫同一個函式，兩邊永遠一致。
 - 它會卡住，所以要用 `run_in_threadpool` 呼叫。
-- 各負責人把自己的部分加進去，並告訴這個檔案的負責人 b1：
+- 各任務把自己的部分加進去：
   - A3：各個 `code`，以及由 `pipe.llm` 組出的 `llm` 物件（與其 `status()`）；
   - A5：`chip`，來自 `get_session().status()`；
   - B4：重建時的 `config_state.code: "loading"`，以及 `needs_password` 的攝影機；
@@ -1035,7 +1028,7 @@ PIN 檔存在但讀不到，在這裡算成沒有能用的 PIN：非 loopback �
 - 晶片目前誰在用：看 `chip.owner` 加上 `chip.active`。
 - `generating` 由 A5 從 `active` 算出，A11 讀它；它是 true 時，C4 的狀態頁顯示「AI 正在起草規則，偵測暫時放慢」。
 - 這個程序完全沒用晶片時（PC 後端），`chip.code` 是 `disabled`，但 `owner` 仍然看得出是不是別的程序拿著鎖。
-- 在共用機上用 `chip start` 跑時（`SAYGUARD_CHIP_HELD`），鎖由 `tools/chip.py` 替這個 job 拿著。還沒有 handle attach 的時候（剛啟動、或重建的空檔），`owner` 會把這把鎖讀成 `other`，`holder.since` 是 job 開始的時間（其實那個 job 就是這個 SayGuard 自己）。開晶片失敗或故障之後、晶片還沒開著的時候（代碼不是 `busy` 或 `unplugged`），`owner` 也會讀成 `other`，`holder` 是 null。裝成服務的 SayGuard 不會用 `chip start` 跑。
+- 由外部的晶片排程包裝程式替某個 job 拿著鎖（`SAYGUARD_CHIP_HELD`），而且還沒有 handle attach 的時候（剛啟動、或重建的空檔），`owner` 會把這把鎖讀成 `other`，`holder.since` 是 job 開始的時間（其實那個 job 就是這個 SayGuard 自己）。開晶片失敗或故障之後、晶片還沒開著的時候（代碼不是 `busy` 或 `unplugged`），`owner` 也會讀成 `other`，`holder` 是 null。裝成服務的 SayGuard 不會在這種包裝程式底下跑。
 
 **`config_state`**
 
@@ -1172,7 +1165,7 @@ handle.close()                     # 最後一個 close 時，放開模型、VDe
 
 - **pipeline 的模型**（偵測，以及之後的複核和開放詞彙偵測）：
   - 由 `Pipeline.stop()` 關閉，所以重建時會關掉。
-  - 每張把這些模型搬上晶片的 A 任務，都要補上這個關閉：寫在元件自己的 `close()`／`stop()` 裡，或寫在 `Pipeline.stop()` 裡。`pipeline.py` 是 lead 的檔案，要告訴 lead。
+  - 每張把這些模型搬上晶片的 A 任務，都要補上這個關閉：寫在元件自己的 `close()`／`stop()` 裡，或寫在 `Pipeline.stop()` 裡。
   - 在自己的執行緒裡延遲 attach 的元件（例如複核的工作執行緒、開放詞彙偵測的載入執行緒），`stop()` 要等那條執行緒結束；如果 attach 在 `stop()` 開始之後才完成，要立刻關掉那個 handle。
 - **語言模型和語音辨識模型**屬於整個程序，不屬於 pipeline（第 9 節）：
   - 由它們自己的模組透過 `atexit` 在程序結束時關一次；`atexit` 在 uvicorn 關閉之後才跑，所以一定在 `pipe.stop()` 之後。
@@ -1248,9 +1241,9 @@ asr:
 
 **在哪裡呼叫**
 
-- **語言模型**：`Pipeline.__init__` 照舊建 `self.llm`，A8 把那一行改成 `make_llm(cfg)`。`pipeline.py` 是 lead 的檔案，要告訴 lead。其他地方都照舊用 `pipe.llm`。
+- **語言模型**：`Pipeline.__init__` 照舊建 `self.llm`，A8 把那一行改成 `make_llm(cfg)`。其他地方都照舊用 `pipe.llm`。
 - **語音模型**：放在 `app.state.asr`，這個 PR 已經把它從 `create_app` 的閉包搬過去。
-  - A9 把 `server.py` 裡建它的那一行改成 `make_asr(cfg)`，並在每次呼叫時傳 `vocabulary=site_vocabulary(當下的 cfg)`；要告訴 b1。
+  - A9 把 `server.py` 裡建它的那一行改成 `make_asr(cfg)`，並在每次呼叫時傳 `vocabulary=site_vocabulary(當下的 cfg)`。
   - 在那之前，重建時怎麼處理它，見第 3 節。
 
 ## 10. 事件：kind、系統事件和 subscribe
@@ -1308,7 +1301,7 @@ asr:
   - 讀取端還卡在第一次開啟裡的攝影機，在讀取端啟動 60 秒後才記；`offline_after_s` 比 60 秒長時，照 `offline_after_s`。這 60 秒是 `sources.py` 的 `FIRST_OPEN_LIMIT_S`，寫死的，不是設定。
   - 重連的讀取端也要排這個隊，連不上的攝影機每試一次最多佔 5 秒。這種攝影機有好幾支時，另一支攝影機的短暫斷線可能拖過 `offline_after_s`，被記成斷線。攝影機對話框的連線測試和 NVR 掃描（B6）也在同一個程序裡用 OpenCV 開串流，測試一次最多開 8 秒（`cameras.py` 的 `PROBE_TIMEOUT_S`），掃描每個通道最多 6 秒（`cctv.py` 的 `NVR_OPEN_TIMEOUT_S`），所以讀取端也可能排在它們後面等。
   - 不會早於斷線看守啟動後 `offline_after_s`。SayGuard 啟動、pipeline 重建（B4）、電腦從睡眠醒來（或程序卡住超過約 2 秒）時，看守都從那時重新算，所以在這些時候前後開始的斷線會晚一點記。
-- **恢復事件**在攝影機重新送畫面（比找到這段斷線時新的畫面）、連續 3 秒、中間空檔不超過 1 秒之後才記（`sources.py` 的 `RECOVER_AFTER_S` 和 `STEADY_GAP_S`，寫死的）。這 3 秒是看守的時間：從它第一次看到新畫面的那次檢查，算到最新一張畫面不超過 1 秒前的某次檢查。所以畫面連續回來 3 秒的一定過，不到 2 秒的一定不過，介於中間的看看守什麼時候看。看守每 0.5 秒看一次，所以最多約 1.5 秒的空檔可能沒被看到。每次畫面回來都不到 2 秒、而且每次中間都斷了 `offline_after_s` 以上的攝影機（例如每 11 秒只送 1 秒畫面），一直算同一段斷線；中間斷的時間比 `offline_after_s` 短的，下面的保底可能記它恢復。每次都過得了這條的，看守看到的每個 `offline_after_s` 以上的空檔都各記一筆斷線和一筆恢復（lead 在 #84 的決定：每一段都是真的斷線）。看守只在每次看的那一刻比較離最後一張畫面多久，所以比 `offline_after_s` 長不到約 0.5 秒的空檔可能不記。
+- **恢復事件**在攝影機重新送畫面（比找到這段斷線時新的畫面）、連續 3 秒、中間空檔不超過 1 秒之後才記（`sources.py` 的 `RECOVER_AFTER_S` 和 `STEADY_GAP_S`，寫死的）。這 3 秒是看守的時間：從它第一次看到新畫面的那次檢查，算到最新一張畫面不超過 1 秒前的某次檢查。所以畫面連續回來 3 秒的一定過，不到 2 秒的一定不過，介於中間的看看守什麼時候看。看守每 0.5 秒看一次，所以最多約 1.5 秒的空檔可能沒被看到。每次畫面回來都不到 2 秒、而且每次中間都斷了 `offline_after_s` 以上的攝影機（例如每 11 秒只送 1 秒畫面），一直算同一段斷線；中間斷的時間比 `offline_after_s` 短的，下面的保底可能記它恢復。每次都過得了這條的，看守看到的每個 `offline_after_s` 以上的空檔都各記一筆斷線和一筆恢復（#84 的決定：每一段都是真的斷線）。看守只在每次看的那一刻比較離最後一張畫面多久，所以比 `offline_after_s` 長不到約 0.5 秒的空檔可能不記。
   - 比 2.5 fps 慢的攝影機（看讀取端的 `native_fps`），畫面之間可以隔 2.5 個畫面間隔，而且要連續送到 3 秒和「比這個空檔多兩個畫面間隔」兩者中較長的時間：1 fps 是 4.5 秒，算法同上，所以畫面持續不到這段時間減掉空檔的一定不過（1 fps 是兩個畫面間隔）。
   - 這裡的 fps 是串流回報的值，讀取端把回報低於 1 fps 或高於 120 fps 的串流當成 10 fps。有些攝影機實際送的比回報的少很多（例如光線暗時，或 HTTP MJPEG 串流），永遠過不了上面這條。
   - 這種攝影機有一條保底：斷線之後，比這段斷線新的畫面一直有回來、每個空檔都短於 `offline_after_s`，連續 3 × `offline_after_s`（預設 30 秒；上面那條要的時間更長時照它）也記恢復。這段時間從看守看到的第一張（看守每 0.5 秒看一次）算到最新一張，而且最新一張要在 `offline_after_s` 以內。這個 3 是 `sources.py` 的 `RECOVER_FALLBACK_TIMES`，寫死的。所以恢復事件在那幾張畫面的第一張之後這段時間再加最多一個畫面間隔（一定短於 `offline_after_s`）才記：預設最多約 40 秒。空檔一到 `offline_after_s` 就重新計時。看守除了看空檔還沒結束的時候，也比較前後兩次檢查看到的最新畫面，所以空檔落在兩次檢查之間也看得到。這樣量的空檔算到下一次檢查時最新的那張畫面，不是空檔後的第一張，所以最多可能比實際長約 0.5 秒（看守被卡住時更長），空檔略短於 `offline_after_s` 的攝影機也可能被重新計時。一直這樣、畫面又從來過不了上面穩定那條的話，它就一直算同一段斷線；這段時間裡，這台的新斷線不會記，警報也不會響。這種攝影機如果每次都斷 `offline_after_s` 以上、畫面每次回來都不到保底要的時間、又過不了上面穩定那條（例如每 2 秒一張送 20 秒、停 12 秒，一直重複），也一樣。pipeline 重建也會重新計時。所以每 11 秒只送 1 秒畫面的攝影機還是同一段斷線。沒有這條保底時，這種攝影機的斷線永遠不會結束，之後的斷線 store 也都不收。
@@ -1473,7 +1466,7 @@ demo 版（0.1.0）沒有做：拒收簽章或時間戳記檢查失敗的通知�
 - id 和 CSS class 用自己的前綴：狀態頁用 `st-`，整合設定用 `ig-`，以此類推。
 - 面板放在自己建立的容器裡。
 
-**共用的工具函式。** b1 隨 B5、B13 把這些加進 `app.js`，放在 `window.SayGuard`：
+**共用的工具函式。** B5、B13 把這些加進 `app.js`，放在 `window.SayGuard`：
 
 | 函式 | 做什麼 |
 |---|---|

@@ -10,15 +10,9 @@ The three work packages each build their own part of SayGuard:
 
 This page is what they promise each other. Code follows this page.
 
-**To change something here, tell lead first** (`python tools/team.py say "…" --to lead --issue <N>`). Lead updates this page, and the code changes after that.
-
 **Where this page and a task's own text disagree, this page wins.** Every place where it deliberately replaces a task's text says "replaces".
 
-`OWNERS` lists who owns which files.
-
 A task code in brackets, such as (B4), names the task that builds that part. Anything without one is how the code already works once PR #9 and this PR are merged.
-
-PR #9 brings the UGen300 backend, `sayguard/chiplock.py`, `tools/chip.py`, `docs/UGEN300.md` and `detector_state` in `/api/state`. Merge PR #9 before this page.
 
 This PR itself adds:
 
@@ -26,11 +20,11 @@ This PR itself adds:
 - `sayguard/state.py` (section 7);
 - `sayguard/codes.py` (section 6).
 
-**`sayguard/__main__.py`** belongs to c1 and lead.
+**`sayguard/__main__.py`** is wired up in parts.
 
 - C2 does the service side: `uvicorn.Server`, put on `app.state.server`, and exit code 3 (sections 1 and 5).
 - B5 (#32) wired in `bind_host` with `--host auto`, `proxy_headers=False`, `serve.lock` (section 2, Start-up step 1) and the `reset-pin` subcommand (sections 4 and 5).
-- Lead wires in each new piece as soon as it lands:
+- Each remaining piece is wired in as soon as it lands:
   - the command-line overrides, right after PR #9 and this PR merge;
   - `load_and_build` and its fallback (section 2, Start-up steps 2 to 4), after B4.
 
@@ -138,7 +132,7 @@ The installer adds one inbound rule:
 This rule depends on two things:
 
 - **The service SID type** (above). Windows applies a service-scoped rule only to a service whose SID type is `unrestricted` or `restricted`.
-- **The Python child process.** C5 checks on laptop 2 that the rule also covers the Python process the service wrapper starts. If it does not, C5 tells lead before choosing another way.
+- **The Python child process.** C5 checks on laptop 2 that the rule also covers the Python process the service wrapper starts. If it does not, C5 chooses another way and updates this page.
 
 Further rules:
 
@@ -153,8 +147,8 @@ Further rules:
 |---|---|
 | `SAYGUARD_WORK` | The data folder. Default: `D:/ugen-work`. |
 | `SAYGUARD_CHIP_LOCK` | The chip lock file. Default: `<SAYGUARD_WORK>/chip.lock`. |
-| `SAYGUARD_USER` | Who is using the chip, as `tools/chip.py` shows it. For shared development machines. |
-| `SAYGUARD_CHIP_HELD` | `tools/chip.py` sets it for the command it runs. Never set it by hand. |
+| `SAYGUARD_USER` | The name recorded as the chip lock's holder. Defaults to the login user name; usually left unset. |
+| `SAYGUARD_CHIP_HELD` | Set by an external chip-scheduling wrapper that already holds the chip lock for the command it runs. Leave it unset. |
 | `SAYGUARD_SERVICE` | (C2) `1` when the service wrapper started SayGuard. A requested restart then ends the process (section 5). |
 | `SAYGUARD_TEST_SECRETS` | (B4) `1` lets tests store secrets without DPAPI (section 3). For tests only. |
 
@@ -199,7 +193,7 @@ This replaces #19's rule that `SAYGUARD_WORK/state/local.yaml` is always merged.
 | Config | State folder |
 |---|---|
 | `configs/product.yaml` (C5) | `@work/state-product/` |
-| b1's `configs/demo_*.yaml` run configs, for example `configs/demo_wizard.yaml` | `@work/state-demo_wizard/` |
+| The `configs/demo_*.yaml` run configs, for example `configs/demo_wizard.yaml` | `@work/state-demo_wizard/` |
 | `configs/dev_local.yaml` (B4) | `@work/state-dev_local/` |
 | The 8001 instance's config (B14) | `@work/state-<its name>/` |
 
@@ -248,7 +242,7 @@ load_and_build(config_path, overrides, use_local=True) -> (cfg, pipe)   # raises
 - **`apply_overrides`** turns the command-line overrides (dotted keys, for example from `serve --backend hailo`) into nested keys.
 - **`load_and_build`** loads the config, without `local.yaml` when `use_local` is false. It then applies the overrides, builds the pipeline and returns both. It raises if the build fails, and has no fallback of its own; the callers below decide.
 
-**Start-up** (in `__main__.py`; step 1 is B5's, steps 2 to 4 are lead's):
+**Start-up** (in `__main__.py`):
 
 1. If the base config sets `local_file`, take `serve.lock` in that file's folder and hold it until the process ends.
    - Use the same file locking as `sayguard/chiplock.py`, called directly on that path; `SAYGUARD_CHIP_HELD` does not skip it. The lock goes away when the process ends, however it ends.
@@ -281,24 +275,24 @@ load_and_build(config_path, overrides, use_local=True) -> (cfg, pipe)   # raises
 - `lan` takes effect at the next start (section 5).
 - A rule's sensitivity (B12) is not a setting in `local.yaml`: it is a field of the rule in `rules_file` (below), so it needs no rebuild, and it also works on a config without `local_file`.
 
-**Top-level keys.** Each key has one owner, and a package writes only its own keys:
+**Top-level keys.** Each key is written only by the part of SayGuard that handles it:
 
-| Key | Owner | Contents |
-|---|---|---|
-| `cameras` | b1 (B4) | The camera list (section 3). |
-| `camera_next` | b1 (B4) | The number for the next camera id. It is always more than the highest `camNN` in `local.yaml`, the base config, the rules in `rules_file` and the events in `events_db`, so ids are never reused, even after a corrupt `local.yaml` was set aside. |
-| `zones` | b1 (B12) | Zone names, merged into the base `zones`: `{<zone id>: {zh, en}}`, written by `PATCH /api/zones/{id}` (below). |
-| `shifts` | b1 (B12) | Shifts (format below). |
-| `sensitivity` | b1 (B12) | Not used. B12 made sensitivity a field of each rule (below). |
-| `setup` | b1 (B8) | Wizard progress and the chosen mode. |
-| `alarm` | b1 (B3) | Alarm sound settings. |
-| `lan` | b1 (B5) | `enabled: true \| false` (section 5). |
-| `auth` | b1 (B5) | API key hashes (section 4). The PIN is not here: B5 keeps it in its own file in the state folder. |
-| `peers` | b1 (B14) | Other SayGuard hosts and their keys. The keys are stored secrets (section 3). |
-| `notify` | c1 (C6) | Alert outputs and who gets which alert (section 11). |
-| `dashboard` | b1 (B16) | `chip_numbers: auto \| hide \| show`. With `hide` the dashboard, the tiles and the status page leave out the chip's numbers: frame rates, times per batch or request, capacity and the load estimate. `auto`, the default (also for a missing or unknown value), hides them whenever a model of the config runs on the UGen300: a `hailo` backend for the detector, the language model or speech, or `clip_hailo` for the check. Measured chip numbers are never shown to others (AGENTS.md section 8, item 9). `/api/config` gives the result as `hide_chip_numbers`; `/api/state` keeps every number. Usually set in a base config, not in `local.yaml`. |
+| Key | Contents |
+|---|---|
+| `cameras` | The camera list (section 3). |
+| `camera_next` | The number for the next camera id. It is always more than the highest `camNN` in `local.yaml`, the base config, the rules in `rules_file` and the events in `events_db`, so ids are never reused, even after a corrupt `local.yaml` was set aside. |
+| `zones` | Zone names, merged into the base `zones`: `{<zone id>: {zh, en}}`, written by `PATCH /api/zones/{id}` (below). |
+| `shifts` | Shifts (format below). |
+| `sensitivity` | Not used. B12 made sensitivity a field of each rule (below). |
+| `setup` | Wizard progress and the chosen mode. |
+| `alarm` | Alarm sound settings. |
+| `lan` | `enabled: true \| false` (section 5). |
+| `auth` | API key hashes (section 4). The PIN is not here: B5 keeps it in its own file in the state folder. |
+| `peers` | Other SayGuard hosts and their keys. The keys are stored secrets (section 3). |
+| `notify` | Alert outputs and who gets which alert (section 11). |
+| `dashboard` | `chip_numbers: auto \| hide \| show`. With `hide` the dashboard, the tiles and the status page leave out the chip's numbers: frame rates, times per batch or request, capacity and the load estimate. `auto`, the default (also for a missing or unknown value), hides them whenever a model of the config runs on the UGen300: a `hailo` backend for the detector, the language model or speech, or `clip_hailo` for the check. Measured chip numbers are never shown to others. `/api/config` gives the result as `hide_chip_numbers`; `/api/state` keeps every number. Usually set in a base config, not in `local.yaml`. |
 
-Any other top-level key overrides the base config key of the same name. Tell lead before adding one, so it gets a row here.
+Any other top-level key overrides the base config key of the same name. A new one gets a row here before it is used.
 
 **Shifts.** C6 routes alerts by shift and B12 edits the shifts, so the format is fixed here:
 
@@ -318,7 +312,7 @@ shifts:
 - `start` equal to `end` is not allowed.
 - When shifts overlap, a moment belongs to the first matching shift in the list.
 
-`sayguard/shifts.py` (b1, written by B12) has `current_shift(cfg, ts) -> str | None`, which reads `effective(cfg)` on every call, so a shift edit counts at once. It is there for C6 (#41), which does not call it yet. It never raises: when the settings cannot be read just now (`local.yaml` held by another program, a base config moved away or broken), the default shifts are used, and `GET /api/shifts` says why in `error`.
+`sayguard/shifts.py` (B12) has `current_shift(cfg, ts) -> str | None`, which reads `effective(cfg)` on every call, so a shift edit counts at once. It is there for C6 (#41), which does not call it yet. It never raises: when the settings cannot be read just now (`local.yaml` held by another program, a base config moved away or broken), the default shifts are used, and `GET /api/shifts` says why in `error`.
 
 - **Defaults.** While neither `local.yaml` nor the base config has `shifts`, these are in force: 早班 (`day`) 06:00–14:00, 中班 (`evening`) 14:00–22:00 and 夜班 (`night`) 22:00–06:00.
 - **Checks.** `id` matches `[a-z0-9_]+` (at most 32 characters) and is unique. `name` has `zh`, `en` or both, each 2 to 20 characters without control characters or broken ones (a lone UTF-16 half). 1 to 8 shifts: an empty list would leave nothing to route by and no way back to the defaults from the dashboard. `start` and `end` are `HH:MM`; `24:00` is stored as `00:00`. In a hand-written `local.yaml` they may be left unquoted: YAML 1.1 reads `23:00` as the base-60 number 1380 (`07:00` stays text), which is taken back as 23:00. A smaller number (`start: 22`) is an hour without its minutes and is refused, as is any number sent to `PUT /api/shifts`.
@@ -403,7 +397,7 @@ So `pipeline.py` keeps reading `c["source"]` as it does today.
 
 - The filled-in URL lives only in memory. It is never written to disk, logs or API responses. Never log the config.
 - **A camera whose stored password cannot be decrypted on this PC** stays in the camera list with `source: None` and `needs_password: True`.
-  - The pipeline does not start a camera whose `source` is `None`. Lead adds that check to `pipeline.py` before B4 needs it.
+  - The pipeline does not start a camera whose `source` is `None`. That check is added to `pipeline.py` before B4 needs it.
   - `build_state` (B4) lists the camera with `online: false` and `reason: "needs_password"` (section 7).
 
 **URLs SayGuard opens on request**
@@ -420,7 +414,7 @@ This covers a `custom` source, `/api/cameras/test` and `/api/cameras/nvr-channel
 
 **What a camera test answers** (B6)
 
-- Fields that make no URL answer 422 `{code, message}`: `invalid_ip`, `invalid_port`, `invalid_url` (a `file:` URL among them), `invalid_channel`, `single_channel`, `unknown_brand`, `credentials_twice`, `invalid_stream`, `invalid_credentials` (a control character in the user name or password) and `field_too_long`. This replaces the 400 with a Chinese text that `/api/cameras/test` and `/api/cameras/nvr-channels` answered before B6 (lead's decision in the first review of PR #79, item 3). `POST` and `PATCH /api/cameras` check the fields with the same function, in the same order, and answer the same codes, so fields the test accepts are fields a save accepts:
+- Fields that make no URL answer 422 `{code, message}`: `invalid_ip`, `invalid_port`, `invalid_url` (a `file:` URL among them), `invalid_channel`, `single_channel`, `unknown_brand`, `credentials_twice`, `invalid_stream`, `invalid_credentials` (a control character in the user name or password) and `field_too_long`. This replaces the 400 with a Chinese text that `/api/cameras/test` and `/api/cameras/nvr-channels` answered before B6 (decided in the first review of PR #79, item 3). `POST` and `PATCH /api/cameras` check the fields with the same function, in the same order, and answer the same codes, so fields the test accepts are fields a save accepts:
   - the address is a bare host or IP address with an optional `:port`; a pasted `rtsp://` or path is `invalid_ip` in both;
   - a `port` out of 1–65535 is `invalid_port` even when the address carries its own `:port`;
   - `stream` is `sub` or `main` (an empty one is `invalid_stream`); a custom URL is one stream, so any `channel` but 1 is `single_channel`;
@@ -550,7 +544,7 @@ For all of them:
 - **Changing where a secret is sent clears it.** If a PATCH changes a camera's `ip`, `port`, `brand` or `source`, or a peer's URL, and does not bring the secret again, the stored one is dropped. Otherwise a changed address would send the old password to a new host.
 - **A secret that cannot be decrypted** on this PC (for example after the state folder was copied from another PC) is treated as missing. The camera shows `needs_password`, and the peer or webhook output is paused with `needs_secret: true` until the owner enters it again.
 
-### Stored secrets: `sayguard/dpapi.py` (b1, B4)
+### Stored secrets: `sayguard/dpapi.py` (B4)
 
 ```python
 protect(secret: str) -> str       # "dpapi:<base64>"
@@ -602,7 +596,7 @@ Changing the cameras or the zone names rebuilds the pipeline while the server ke
 
 - **A failed build leaks nothing.**
   - `Pipeline.__init__` and `SitePipeline.__init__` close everything they already opened before they re-raise, chip handles included.
-  - `pipeline.py` and `site_pipeline.py` belong to lead, and lead adds this before B4 needs it.
+  - This is added to `pipeline.py` and `site_pipeline.py` before B4 needs it.
   - B4 also checks the camera fields before building.
 - **Shutdown and a rebuild never overlap.**
   - The shutdown handler first sets `app.state.stopping`. Then it waits up to 30 s for the rebuild lock, and stops whatever pipeline is current.
@@ -631,7 +625,7 @@ Changing the cameras or the zone names rebuilds the pipeline while the server ke
 - **The speech model**
   - It belongs to the process, not to a pipeline (section 9), and lives in `app.state.asr`.
   - Until A9's `transcribe` takes the vocabulary on each call, a rebuild that changes `site_vocabulary(cfg)` sets `app.state.asr = None`. The model loads on first use, so the next `/api/asr` builds it again with the new words.
-  - B4 does not add methods to `asr.py`, which is a1's file.
+  - B4 does not add methods to `asr.py`.
 
 **B4's tests**
 
@@ -660,17 +654,16 @@ Each package puts its endpoints in its own module, on its own `APIRouter`.
 
 - `server.py` only adds `app.include_router(…)`. If the package runs a background worker, it also adds one `start(app)` call at startup and one `stop()` call at shutdown.
 - `web/index.html` only adds a script line (section 12).
-- b1 owns both files. Either ask b1 to add your line, or add it yourself and say so in the PR with `team.py say --to b1`.
 
-| Module | Prefix | Owner |
-|---|---|---|
-| `sayguard/cameras.py` | `/api/cameras` | b1 (B4) |
-| `sayguard/auth.py` | `/api/auth` | b1 (B5) |
-| `sayguard/wizard.py` | `/api/setup` | b1 (B8) |
-| `sayguard/peers.py` | `/api/peers` | b1 (B14) |
-| `sayguard/status.py` | `/api/status` | c1 (C4) |
-| `sayguard/notify.py` | `/api/notify` | c1 (C6) |
-| `sayguard/server.py` | The endpoints that exist today | b1 |
+| Module | Prefix |
+|---|---|
+| `sayguard/cameras.py` | `/api/cameras` |
+| `sayguard/auth.py` | `/api/auth` |
+| `sayguard/wizard.py` | `/api/setup` |
+| `sayguard/peers.py` | `/api/peers` |
+| `sayguard/status.py` | `/api/status` |
+| `sayguard/notify.py` | `/api/notify` |
+| `sayguard/server.py` | The endpoints that exist today |
 
 **A router never keeps the pipeline it saw first.** It reads the current one on each request:
 
@@ -705,10 +698,10 @@ async def plain(request: Request, lang: str = "zh", rt: Runtime = Depends(get_ru
 - **Errors.**
   - The dashboard shows a string `detail` exactly as given (`errDetail` in `app.js`).
   - An error the owner will see therefore uses `HTTPException(status, {"code": "<snake_case>", "message": "<plain English>"})`, and the package's own script translates `code`.
-  - b1 makes `errDetail` show `message` when `detail` is an object, in B4, the first task that returns such errors (`settings_off`). In the same change, the error that `api()` throws keeps `code` (section 12). Until then, routers return the English message as a plain string.
+  - From B4 on (the first task that returns such errors, `settings_off`), `errDetail` shows `message` when `detail` is an object. In the same change, the error that `api()` throws keeps `code` (section 12). Until then, routers return the English message as a plain string.
   - A plain string `detail` is otherwise only for errors that developers alone will see.
 - **`ChipUnavailable`** (section 8) answers 503 with `Retry-After` set to its `retry_in_s`, or 30 when that is `None`.
-  - `/api/asr` maps it. A9 adds this in its PR and tells b1.
+  - `/api/asr` maps it. A9 adds this in its PR.
   - The rule parser and the report already catch language-model errors and fall back to their code-only paths.
 - **Names and times.** JSON field names are snake_case. Times are `ts`, in Unix seconds, as in `/api/events`.
 
@@ -735,7 +728,7 @@ async def plain(request: Request, lang: str = "zh", rt: Runtime = Depends(get_ru
 - **A config without `local_file`** has no login: local requests may do everything. LAN requests answer 403 `lan_off`, except reads of `/`, `/static/…` and `/favicon.ico` (so the page itself loads); a login, logout or setup body that is too large answers 413 first; a WebSocket is closed with 1008.
 - **WebSockets** (no package has one yet): the Host must be one LocalGuard accepts and an `Origin`, when one is sent, the same site (browsers always send one), local peers included, because browsers apply no same-origin rule to them and LocalGuard checks http requests only. Then a local peer may connect, and a LAN peer needs a session. Keys never let a WebSocket in; from the LAN, an `X-SayGuard-Key` that matches no key closes it too (a local peer is not looked at for keys). Anything else is closed with 1008 before the endpoint sees it.
 - If the sessions file or `local.yaml` cannot be read for a moment, a local read goes on without an identity (the guard's dashboard keeps polling `/api/state`); a request that needs to know who is asking answers 503 `settings_busy`.
-- D5 keeps spoken rules to the SayGuard PC. The server does not refuse `/api/asr` from the LAN (a session or a `write` key may send audio); the rule holds through the browser, which gives a page over plain HTTP on the LAN no microphone (the lead on #13, 11/16).
+- D5 keeps spoken rules to the SayGuard PC. The server does not refuse `/api/asr` from the LAN (a session or a `write` key may send audio); the rule holds through the browser, which gives a page over plain HTTP on the LAN no microphone (decided on #13).
 
 **What counts as local**
 
@@ -986,7 +979,7 @@ Every model component's `status()` returns at least the following (A3):
 - This PR adds it, containing today's fields and `config_state`.
 - `/api/state` returns it, and C4 calls the same function, so the two always agree.
 - It blocks, so call it with `run_in_threadpool`.
-- Each owner adds its own part there and tells b1, the file's owner:
+- Each task adds its own part there:
   - A3: the `code` fields, plus the `llm` object, built from `pipe.llm` (and its `status()`);
   - A5: `chip`, from `get_session().status()`;
   - B4: `config_state.code: "loading"` during a rebuild, and the `needs_password` cameras;
@@ -1025,7 +1018,7 @@ Existing fields stay, because the dashboard reads them. Fields are only ever add
 - Who is using the chip is `chip.owner` together with `chip.active`.
 - A5 computes `generating` from `active`, and A11 reads it. While it is true, C4 shows "AI is drafting a rule; detection is slower for a moment".
 - When nothing in this process uses the chip (the PC backends), `chip.code` is `disabled`. `owner` still says whether another process holds the lock.
-- On the shared machine, under `chip start` (`SAYGUARD_CHIP_HELD`), `tools/chip.py` holds the lock for the job. While no handle is attached (at start-up, or in the gap of a rebuild), `owner` then reads that lock as `other`, with the job's start time as `holder.since`, though the job is this SayGuard's own. While the chip is not open after a failed open or a fault (a code other than `busy` or `unplugged`), `owner` reads `other` too, with `holder` null. A SayGuard installed as a service never runs under `chip start`.
+- When an external chip-scheduling wrapper holds the lock for a job (`SAYGUARD_CHIP_HELD`) and no handle is attached (at start-up, or in the gap of a rebuild), `owner` reads that lock as `other`, with the job's start time as `holder.since`, though the job is this SayGuard's own. While the chip is not open after a failed open or a fault (a code other than `busy` or `unplugged`), `owner` reads `other` too, with `holder` null. A SayGuard installed as a service never runs under such a wrapper.
 
 **`config_state`**
 
@@ -1162,7 +1155,7 @@ handle.close()                     # the last close releases the models, the VDe
 
 - **The pipeline's models** (the detector, and later the verifier and open vocabulary):
   - `Pipeline.stop()` closes them, so a rebuild closes them.
-  - Each A task that moves one of them onto the chip adds that close, either in the component's own `close()`/`stop()` or in `Pipeline.stop()`. `pipeline.py` belongs to lead, so tell lead.
+  - Each A task that moves one of them onto the chip adds that close, either in the component's own `close()`/`stop()` or in `Pipeline.stop()`.
   - A component that attaches lazily from a thread of its own, such as the verifier's worker or open vocabulary's loader, waits for that thread in `stop()`. If an attach finishes after `stop()` began, the component closes that handle at once.
 - **The language and speech models** belong to the process, not to a pipeline (section 9).
   - Their own modules close them once, at process exit, through `atexit`, which runs after uvicorn's shutdown and so after `pipe.stop()`.
@@ -1238,9 +1231,9 @@ asr:
 
 **Where they are called**
 
-- **The language model.** `Pipeline.__init__` keeps building `self.llm`. A8 switches that line to `make_llm(cfg)`. `pipeline.py` belongs to lead, so tell lead. Everything else keeps using `pipe.llm`.
+- **The language model.** `Pipeline.__init__` keeps building `self.llm`. A8 switches that line to `make_llm(cfg)`. Everything else keeps using `pipe.llm`.
 - **The speech model.** It lives in `app.state.asr` (this PR moved it there from a closure in `create_app`).
-  - A9 switches the line in `server.py` that builds it to `make_asr(cfg)`, and passes `vocabulary=site_vocabulary(current cfg)` on each call. Tell b1.
+  - A9 switches the line in `server.py` that builds it to `make_asr(cfg)`, and passes `vocabulary=site_vocabulary(current cfg)` on each call.
   - Until then, see section 3 for what a rebuild does with it.
 
 ## 10. Events: kind, system events and subscribe
@@ -1298,7 +1291,7 @@ Further system events, such as the chip going away or the disk running low, take
   - A camera whose reader is still inside its first open is recorded 60 s after the reader started, or `offline_after_s` after it if that is longer. The 60 s is `FIRST_OPEN_LIMIT_S` in `sources.py`, fixed, not a setting.
   - A reader that reconnects waits in that line too, and a camera that cannot be reached holds it for up to 5 s per try. With several such cameras, a short outage of another camera can last past `offline_after_s` and be recorded. The camera dialog's connection test and NVR scan (B6) open streams with OpenCV in the same process too, a test for up to 8 s (`PROBE_TIMEOUT_S` in `cameras.py`) and a scan for up to 6 s per channel (`NVR_OPEN_TIMEOUT_S` in `cctv.py`), so a reader can wait behind them as well.
   - It never comes sooner than `offline_after_s` after the offline watch started. The watch starts again when SayGuard starts, after a pipeline rebuild (B4), and when the PC wakes from sleep (or the process stalled for more than about 2 s). So an outage that begins around such a moment is recorded later.
-- **The online event** comes once the camera delivers frames again (newer than when its outage was found) steadily for 3 s, with no gap over 1 s (`RECOVER_AFTER_S` and `STEADY_GAP_S` in `sources.py`, fixed). The 3 s are the watch's: from its first look that found a new frame to a look at which the newest frame is at most 1 s old. So frames that keep coming for 3 s always pass, frames for less than 2 s never do, and in between it depends on when the watch looks. The watch looks every 0.5 s, so a gap of up to about 1.5 s can go unseen. A camera whose frames come back for less than 2 s at a time, each time after a gap of `offline_after_s` or longer, such as one that sends a second of frames every 11 s, stays one outage; if its gaps are shorter, the fallback below can record it back. One whose frames pass this test each time gets an offline and an online event for every gap of `offline_after_s` or longer that the watch sees (lead's decision on #84: each such gap is a real outage). The watch compares the time since the last frame with `offline_after_s` only when it looks, so a gap less than about 0.5 s longer than `offline_after_s` may not be recorded.
+- **The online event** comes once the camera delivers frames again (newer than when its outage was found) steadily for 3 s, with no gap over 1 s (`RECOVER_AFTER_S` and `STEADY_GAP_S` in `sources.py`, fixed). The 3 s are the watch's: from its first look that found a new frame to a look at which the newest frame is at most 1 s old. So frames that keep coming for 3 s always pass, frames for less than 2 s never do, and in between it depends on when the watch looks. The watch looks every 0.5 s, so a gap of up to about 1.5 s can go unseen. A camera whose frames come back for less than 2 s at a time, each time after a gap of `offline_after_s` or longer, such as one that sends a second of frames every 11 s, stays one outage; if its gaps are shorter, the fallback below can record it back. One whose frames pass this test each time gets an offline and an online event for every gap of `offline_after_s` or longer that the watch sees (decided on #84: each such gap is a real outage). The watch compares the time since the last frame with `offline_after_s` only when it looks, so a gap less than about 0.5 s longer than `offline_after_s` may not be recorded.
   - A camera slower than 2.5 fps (its reader's `native_fps`) may leave 2.5 frame periods between frames instead, and must deliver for the longer of 3 s and two frame periods more than that gap: 4.5 s at 1 fps, counted the same way, so frames for less than that time minus the gap never pass (two frame periods at 1 fps).
   - The rate is the one the stream reports, and the reader takes a stream that reports less than 1 fps or more than 120 fps for 10 fps. Some cameras send far fewer frames than they report (in the dark, or an HTTP MJPEG stream), and never pass this test.
   - For those there is a fallback: a camera is also back once frames newer than its outage have kept coming, never `offline_after_s` apart, for 3 × `offline_after_s` (30 s by default; its steady time above, if that is longer), counted from the first of those frames the watch saw (it looks every 0.5 s) to the newest, and the newest is younger than `offline_after_s`. The 3 is `RECOVER_FALLBACK_TIMES` in `sources.py`, fixed. So the online event comes that long after the first of those frames plus up to one frame interval, which is shorter than `offline_after_s`: at most about 40 s by default. A gap of `offline_after_s` restarts that count. The watch measures a gap while it is still open and also between the newest frames it saw on two of its looks, so it notices one that falls between two looks. Measured that way, a gap runs to the newest frame at the watch's next look, not the first frame after it, so it can come out up to about 0.5 s longer than it was (more if the watch was held up), and a camera whose gaps are just under `offline_after_s` can have its count restarted too. If that keeps happening and its frames never pass the steady test above, it stays one outage, and while it does, a new outage of that camera is not recorded and the alarm does not ring for it. The same goes for such a camera whose frames come back, each time after a gap of `offline_after_s` or longer, for less than the fallback's time and never pass the steady test (for example 20 s of frames 2 s apart, then 12 s without, over and over). A pipeline rebuild restarts the count as well. So a camera that sends a second of frames every 11 s still stays one outage. Without the fallback such a camera's outage never ended, and the store refused its later outages.
@@ -1460,7 +1453,7 @@ Not in the demo build (0.1.0): rejecting calls that fail signature or timestamp 
 - Its ids and CSS classes start with its own prefix: `st-` for the status page, `ig-` for integrations, and so on.
 - It builds its panel inside a container it creates.
 
-**Shared helpers.** b1, together with B5 and B13, puts these in `app.js` as `window.SayGuard`:
+**Shared helpers.** B5 and B13 put these in `app.js` as `window.SayGuard`:
 
 | Helper | What it does |
 |---|---|

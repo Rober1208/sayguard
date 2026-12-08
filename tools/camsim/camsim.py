@@ -14,7 +14,7 @@ Closing the window ends everything: when the page unloads it sends a beacon and,
 silence cannot tell it from a closed one).  A window that never came up (90 s) ends it; the Stop all button does it at once,
 and `python scripts/fake_cameras.py --shutdown` collects what an Edge killed from outside leaves behind.
 Only stream-side numbers are shown (bit rate, frames, receivers). Nothing about the chip: measured chip numbers stay
-out of anything shown to others (AGENTS.md section 8, item 9).
+out of anything shown to others.
 
 The page is served on 127.0.0.1 only.  The thumbnails are read with OpenCV from each camera's RTSP sub-stream
 (pip install opencv-python-headless); without it the tiles show no picture but everything else works.

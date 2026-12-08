@@ -94,7 +94,7 @@ finally:
 
 - **One process at a time.** A second process cannot open the chip while the first runs, even with the same
   group id. It gets `LIBUSB_ERROR_ACCESS` (`HAILO_LIBUSB_FAILURE` from Python) and the first process is not
-  disturbed. `python tools/chip.py jobs` shows who has it. hailo-ollama cannot share the chip with another process either. Inside one process, the detector, the language model and speech can all be loaded on one `VDevice`, but while the language model is generating, detection stalls (detection requests time out) until the generation ends. The cause (measured in task #26): `LLMGeneratorCompletion.read()` keeps Python's GIL while it waits for the next token, so no other thread of the process runs; the chip itself does share its time. `sayguard/genai.py` therefore reads with a wait of a few milliseconds and sleeps between tries, and detection keeps running, slower, while the model generates. Loading the model (`LLM(vdevice, hef)`) and speech's `generate_all_text` still hold the GIL for their whole call. Every camera stops for that time, so on the first spoken rule after a start, which loads both models, the cameras can show as offline for a moment; the demo checklist warms them up with a throwaway rule after every restart.
+  disturbed. hailo-ollama cannot share the chip with another process either. Inside one process, the detector, the language model and speech can all be loaded on one `VDevice`, but while the language model is generating, detection stalls (detection requests time out) until the generation ends. The cause (measured in task #26): `LLMGeneratorCompletion.read()` keeps Python's GIL while it waits for the next token, so no other thread of the process runs; the chip itself does share its time. `sayguard/genai.py` therefore reads with a wait of a few milliseconds and sleeps between tries, and detection keeps running, slower, while the model generates. Loading the model (`LLM(vdevice, hef)`) and speech's `generate_all_text` still hold the GIL for their whole call. Every camera stops for that time, so on the first spoken rule after a start, which loads both models, the cameras can show as offline for a moment; for a demo, warm the models up with a throwaway rule after every restart.
 - **Do not use `ConfiguredInferModel.run()`.** In HailoRT 5.3.0 it is `run_async()` without a callback plus
   `job.wait()`, and the error code a failed job hands to the callback is dropped when there is no callback. So
   `run()` can return as if all went well, with whatever the output buffer then holds. Only the callback's
@@ -138,32 +138,9 @@ config (`configs/demo_helmet.yaml` by default), speaks each `--speech` recording
 the frame rate per camera, alert and double-check latency, host CPU and how busy the detector keeps the chip to
 `@work/results/load_test`. The chip figure is an estimate made on the host: batches per second times the time of one
 batched call, which also counts the host's own work and the USB transfer, so it is an upper bound (HailoRT's monitor,
-`HAILO_MONITOR=1`, wrote nothing on Windows). Run it through `tools/chip.py start … --wait`. Those are measurements on the chip, so they
-stay there and do not go into the repository. Change any config key with `--set`, for example
+`HAILO_MONITOR=1`, wrote nothing on Windows). Those are measurements on the chip, so they
+stay on the test machine and do not go into the repository. Change any config key with `--set`, for example
 `--set verifier.probe=<file>`.
-
-## Sharing the chip
-
-On a machine several people use, start work with `tools/chip.py`. It shows who holds the chip and labels each task
-with its owner. A task keeps running after a dropped connection. While you still have a task running, `start` and
-`run` refuse a new one unless you add `--also`, and `jobs` also lists chip programs started without the tool. The
-rules are in [CONTRIBUTING.md](../CONTRIBUTING.md).
-
-Set `SAYGUARD_USER` to your name first. If people use different `SAYGUARD_WORK` folders, also point
-`SAYGUARD_CHIP_LOCK` at one shared path.
-
-```powershell
-python tools/chip.py status                                  # who has the chip, and your tasks
-python tools/chip.py jobs                                    # check this before starting anything new
-python tools/chip.py start i6-eval -- python hailo/eval_chip.py helmet
-python tools/chip.py start i6-eval --wait -- python hailo/eval_chip.py helmet   # queue for the chip
-python tools/chip.py start i6-test --no-chip -- python -m pytest tests          # does not use the chip
-python tools/chip.py logs i6-eval -f                         # reattach after a dropped connection
-python tools/chip.py stop i6-eval
-python tools/chip.py run -- hailortcli fw-control identify   # short commands, under a minute
-```
-
-`status` only sees programs that took the lock, so run chip commands such as `hailortcli` through `chip.py`.
 
 ## Official resources
 

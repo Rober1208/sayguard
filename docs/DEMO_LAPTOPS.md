@@ -23,7 +23,7 @@ Nothing here goes into the SayGuard installer.
 - **The clock.** The pictures carry B2's burned-in clock; laptop 2's screen shows the same clock, so the audience
   can compare the two and see it is live.
 - **Only the streaming side.** The screen shows no number about the chip (frame rate, latency, power): measured
-  chip numbers stay out of anything shown to others (AGENTS.md section 8, item 9; ask the captain first).
+  chip numbers stay out of anything shown to others.
 - **Language.** The screen opens in Chinese; the button at the top switches to English (`?lang=en` in the address
   does the same).
 
@@ -87,7 +87,7 @@ from laptop 1 and 3 Warehouse_010 recordings played from its own disk) and does 
 
 ### The machine
 
-- The Windows 11 laptop the captain chose (D3). The UGen300 goes into a **USB-C port of the laptop itself, with a USB-C to USB-C
+- The Windows 11 laptop chosen for the demo (D3). The UGen300 goes into a **USB-C port of the laptop itself, with a USB-C to USB-C
   cable, never through a hub** (ASUS requires it; the installer only reminds, it cannot check it). A port that gives 3 A is better.
   A USB-C dock counts as a hub: on 12/2 the UGen300 behind one showed up in Device Manager only as "Unknown USB Device (Port Reset Failed)",
   and in the laptop's own USB-C port it came up at once.
@@ -106,10 +106,10 @@ One folder, for example `sayguard\`:
 | `models\helmet_yolov8s.hef` | the detector, built by the team |
 | `models\clip_vit_b_32.hef` | **A4's rebuild only**, SHA-256 `4ea51e507d5eea76308280b36c4fe5a79508a8f73f7e18dc8a9d06e189a455ec` (`docs/results/clip_hef_int8.json`). An older file with the same name has the same input shape and would be loaded without a word: the script refuses any other file under this name |
 | `models\helmet_probe.npz` | the 2 x 512 head retrained on chip features for A12. Copy `helmet_probe_hailo.npz` to the stick as `helmet_probe.npz` |
-| `models\genai\*` | use the two HailoRT 5.3 files from `work\models\genai` on the shared machine. Keep the names `Qwen2.5-1.5B-Instruct.hef` and `Whisper-Small.hef` |
+| `models\genai\*` | use the two HailoRT 5.3 files from `work\models\genai`. Keep the names `Qwen2.5-1.5B-Instruct.hef` and `Whisper-Small.hef` |
 | `provision_laptop2.ps1` | this script itself, so the stick can set up laptop 2 without the repository (copy it from `tools\demo\`) |
 | `configs\demo.yaml` | the one demo configuration (#53): 16 cameras, 13 streamed from laptop 1 and 3 local recordings. Copied from the repository's `configs\` folder; the Mode step uses it |
-| `data\videos\site\Warehouse_010\` | `Camera_0000.mp4`, `Camera_0005.mp4` and `Camera_0010.mp4`, the three cameras laptop 2 plays from its own disk. Warehouse_010 is a held-out test scene: it is played on the demo laptops only and never used to tune anything, and it never goes through the shared machine. Download and convert it on your own PC (`python scripts/fetch_smartspaces.py train/Warehouse_010 --cameras 0 5 10 --no-gt`: the demo needs no ground truth, then `python scripts/make_site_streams.py train/Warehouse_010 --cameras 0 5 10`); once the copies on the stick match their SHA-256, delete the downloaded and the converted files from that PC (lead, #52) |
+| `data\videos\site\Warehouse_010\` | `Camera_0000.mp4`, `Camera_0005.mp4` and `Camera_0010.mp4`, the three cameras laptop 2 plays from its own disk. Warehouse_010 is a held-out test scene: it is played on the demo laptops only and never used to tune anything. Download and convert it on your own PC (`python scripts/fetch_smartspaces.py train/Warehouse_010 --cameras 0 5 10 --no-gt`: the demo needs no ground truth, then `python scripts/make_site_streams.py train/Warehouse_010 --cameras 0 5 10`); once the copies on the stick match their SHA-256, delete the downloaded and the converted files from that PC (#52) |
 | `SHA256SUMS.txt` | made on the PC that downloaded the files: one line per file, `<sha256>  <path inside the folder>` |
 
 The folder under `data\` matches the layout of `%ProgramData%\SayGuard`, so it is copied there with the same relative path (step 4 below).
@@ -152,13 +152,24 @@ Everything is done in an administrator PowerShell, with the stick plugged in (`E
    changes the `--config` in `sayguard-service.xml` (the first XML is kept as `sayguard-service.xml.orig`), restarts the service and waits until it
    answers. If it does not answer within 300 s (`-ModeSeconds`) the old config is put back and the step fails. The XML stays on disk, so the setting is the
    same after a cold boot; running the SayGuard installer again puts `product.yaml` back, and `-Mode product` does the same by hand. Without `-Mode` the step
-   only says which configuration the service runs. The old `helmet` and `warehouse` modes are gone (captain, 12/2).
+   only says which configuration the service runs. The old `helmet` and `warehouse` modes are gone (12/2).
    After installation, switch on laptop 1, connect the cable and open an administrator PowerShell in the stick folder on laptop 2.
    To run `Models`, copy the stick's `data\` into `%ProgramData%\SayGuard` (the three Warehouse_010 recordings), apply `Power,Updates,Network` and finish with `-Step Mode -Mode demo` in one pass,
-   paste the command block from [section 2 of the demo checklist](DEMO_CHECKLIST.md#2-set-up-beforehand-not-on-the-day) (b1 changes that block in #139 to match).
+   paste this block. It stops at the first step that fails and its last line says `ALL DONE` or `STOPPED`; fix the cause and paste it again, since every step can run twice.
+
+   ```powershell
+   $stick = (Get-Location).Path
+   $pv = Join-Path $stick 'provision_laptop2.ps1'
+   powershell -NoProfile -ExecutionPolicy Bypass -File $pv -Stick $stick -Step Models
+   if ($LASTEXITCODE -eq 0) { robocopy (Join-Path $stick 'data') "$env:ProgramData\SayGuard" /E /NFL /NDL; if ($LASTEXITCODE -lt 8) { $global:LASTEXITCODE = 0 } }
+   if ($LASTEXITCODE -eq 0) { powershell -NoProfile -ExecutionPolicy Bypass -File $pv -Stick $stick -Step 'Power,Updates,Network' }
+   if ($LASTEXITCODE -eq 0) { powershell -NoProfile -ExecutionPolicy Bypass -File $pv -Stick $stick -Step Mode -Mode demo }
+   if ($LASTEXITCODE -eq 0) { 'ALL DONE' } else { 'STOPPED: fix the error above, then paste the block again' }
+   ```
+
    Copy `data\` from that administrator PowerShell (the block uses `robocopy`), never by dragging it in Explorer: a file in `%ProgramData%\SayGuard`
    that is not owned by the administrators makes the next install move the whole folder aside.
-   **Keep laptop 2 lean (captain, 12/2):** the judges look at laptop 2, so it holds only what the demo uses: SayGuard, the ASUS driver, the models
+   **Keep laptop 2 lean (12/2):** the judges look at laptop 2, so it holds only what the demo uses: SayGuard, the ASUS driver, the models
    (hard-hat detector, CLIP, `helmet_probe.npz`, Qwen, Whisper), `configs\demo.yaml` and the three Warehouse_010 recordings. Do not install any other Hailo tool (ASUS's UGen Utility
    brings its own HailoRT and would change the driver and firmware). After `-Mode demo` runs, remove what the old modes left behind:
    `... -Stick E:\sayguard -Step Clean -DryRun` lists it, then the same without `-DryRun` deletes it. The step refuses while the service does not run
@@ -189,6 +200,6 @@ it is set: run `-Step Updates` again within 35 days before 12/19, and look that 
 
 ### Not done here
 
-- There is one UGen300 for the whole team. Since 11/25 it has been on laptop 2 (captain, 12/2: c1 uses it directly; others ask c1).
+- There is one UGen300 for the whole team. Since 11/25 it has been on laptop 2.
 - The script has not been run on a re-imaged laptop (the issue does not ask for it); the three laptop steps and the lid setting
   were tried in a clean Windows 11 VM only, and a VM has no lid.
