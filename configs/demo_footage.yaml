@@ -1,5 +1,5 @@
 # Demo footage package (A15, #44): the eight recordings that demo laptop 1 sends out as its "cameras" (hard-hat
-# mode, docs/DEMO_CHECKLIST.md). Warehouse mode is not here: laptop 2 plays Warehouse_009 from its own disk
+# mode). Warehouse mode is not here: laptop 2 plays Warehouse_009 from its own disk
 # (configs/demo_warehouse.yaml).
 #
 # The footage is NOT in git (docs/VIDEO_SOURCES.md says how to get it). This file lists what it is, where
@@ -18,8 +18,8 @@
 # title, start_s, length_s, fps, extra_formats and group are optional):
 #   id           file name of its outputs (<resolution>_<codec>/<id>.mp4); lower case, digits, _
 #   mode         hardhat | warehouse
-#   camera       the camera of the demo it plays: channel N of laptop 1, named as in docs/DEMO_CHECKLIST.md
-#                (camsim --names) and, for channels 1-4, configs/demo_helmet.yaml
+#   camera       the camera of the demo it plays: channel N of laptop 1, named as laptop 1 sends it
+#                (camsim --names) and, for channels 1-4, as in configs/demo_helmet.yaml
 #   source       the raw video on this PC ("@work/..." = under the work directory)
 #   source_url   the page the clip comes from (https)
 #   license      licence name; license_url the licence text (https)

@@ -1,4 +1,4 @@
-"""B16 (#53): configs/demo*.yaml, the 12/19 demo settings for laptop 2 (docs/DEMO_CHECKLIST.md).
+"""B16 (#53): configs/demo*.yaml, the 12/19 demo settings for laptop 2.
 
 They must run with no internet and no PyTorch (laptop 2 has neither), keep their own state folders, hide the chip's
 numbers, and use the development scene Warehouse_009, never the held-out Warehouse_010.  configs/demo.yaml is the one
@@ -21,8 +21,8 @@ from sayguard.server import dashboard_cameras
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMOS = ["demo.yaml", "demo_helmet.yaml", "demo_warehouse.yaml"]
-# The Site line of configs/demo.yaml: the captain's long form (12/2, #138 comment 7337026085), or the short form the
-# captain approved for screens that cut the long one off (12/2, #53 comment 7345852307).  Both say the warehouse
+# The Site line of configs/demo.yaml: the captain's long form (12/2, #138), or the short form the
+# captain approved for screens that cut the long one off (12/2, #53).  Both say the warehouse
 # videos are synthetic, where they come from, and that Hardhat is live.
 SITE_LINES = (
     "All warehouse videos: NVIDIA PhysicalAI-SmartSpaces open dataset (synthetic, CC BY 4.0) \u00b7 Hardhat: live webcam",
@@ -85,7 +85,7 @@ def test_hard_hat_mode_reads_laptop_1_with_a_local_copy_for_each_camera(work):
 
 @pytest.mark.parametrize("name", ["demo.yaml", "demo_helmet.yaml"])
 def test_laptop_1_camera_names_are_not_shift_words(name):
-    """docs/DEMO_CHECKLIST.md: a camera called A, Day or Night would swallow spoken shifts (B12)."""
+    """A camera called A, Day or Night would swallow spoken shifts (B12)."""
     for c in _raw(name)["cameras"]:
         assert c["name"].lower() not in ("a", "day", "night") and " " not in c["name"]   # one word: camsim --names
 

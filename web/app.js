@@ -1219,7 +1219,7 @@
   const fmtInt = (v) => (isNum(v) ? Math.round(v).toLocaleString(locale()) : "–");
   const fmtMs = (v) => (!isNum(v) ? "–" : v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v)} ms`);
   // B16: no chip numbers (frame rates, times, the load) where a model runs on the UGen300: they are never shown to
-  // others (AGENTS.md section 8, item 9).  Hidden too until /api/config has answered, so none flashes up first.
+  // others.  Hidden too until /api/config has answered, so none flashes up first.
   const chipHidden = () => !S.config || S.config.hide_chip_numbers !== false;
   const fmtNumber = (v) => (!isNum(v) ? "?" : Number.isInteger(v) ? String(v) : String(+v.toFixed(1)));
   // a rule's hold in seconds: a sensitivity switch halves it (B12), so 0.25 s must not show as 0.3

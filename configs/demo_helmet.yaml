@@ -1,12 +1,12 @@
-# 12/19 demo, hard-hat mode (B16, #53), on demo laptop 2 with the UGen300 (docs/DEMO_LAPTOPS.md,
-# docs/DEMO_CHECKLIST.md).  Everything runs on this PC with no internet and no PyTorch: the models are the same as
+# 12/19 demo, hard-hat mode (B16, #53), on demo laptop 2 with the UGen300 (docs/DEMO_LAPTOPS.md).
+# Everything runs on this PC with no internet and no PyTorch: the models are the same as
 # configs/product.yaml's (detector, check, language model and speech on the chip).  c1's
 # `tools/demo/provision_laptop2.ps1 -Step Mode -Mode helmet` (C10, #52) points the SayGuard service at this file, so
 # the service starts with it after a cold boot (@work is then %ProgramData%\SayGuard).
 #
 # The cameras are laptop 1's simulated cameras (tools/camsim, scripts/fake_cameras.py): Hikvision paths, laptop 1 at
 # 192.0.2.1, port 8554, no login.  Channels 1-4 are set here; channel 5 is left for the compatibility example (the
-# owner adds it in the wizard on the day).  Laptop 1 must send the same names (camsim --names, DEMO_CHECKLIST).
+# owner adds it in the wizard on the day).  Laptop 1 must send the same names (camsim --names).
 #
 # local_copy (B16): the same footage stored on this laptop, for the cable demo ("Use local footage" on the dashboard,
 # docs/INTERFACES.md section 3).  Laptop 1 gives channel N the Nth video of its streams folder in name order
@@ -20,7 +20,7 @@ local_file: "@work/state-demo_helmet/local.yaml"
 
 site_name: "SayGuard · hard-hat demo"
 
-# The chip's numbers (frame rates, latencies, the load) are never shown to others (AGENTS.md section 8, item 9).
+# The chip's numbers (frame rates, latencies, the load) are never shown to others: they are not published.
 # auto would hide them here too (models on the UGen300); hide says it outright for the demo.
 dashboard:
   chip_numbers: hide

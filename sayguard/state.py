@@ -1,7 +1,7 @@
 """Everything /api/state returns, built in one place (docs/INTERFACES.md, "What /api/state holds").
 
 /api/state returns build_state(app), and the plain status page (C4) calls the same function, so the two
-never disagree. Each owner adds its own part here and tells b1. It blocks (pipe.status(), an HTTP check
+never disagree. Each part of the state is added here. It blocks (pipe.status(), an HTTP check
 of the language model), so call it from a worker thread: run_in_threadpool(build_state, app).
 """
 from __future__ import annotations

@@ -472,7 +472,7 @@ def create_app(pipe: Pipeline, overrides: dict | None = None, config_error: str 
     @app.get("/api/compute")
     async def compute(request: Request, chip: bool = False):
         # read-only: where SayGuard's work runs (compute_stats). Its chip numbers are measured ones, so the dashboard
-        # does not show them; the compute-placement monitor does, as the captain decides (AGENTS.md section 8, item 9).
+        # does not show them; the compute-placement monitor does, only when it is asked to (--show-chip).
         # ?chip=1 also reads the chip's own numbers (chip_perf.py), which costs the chip a little: only on request
         from . import compute_stats
         server = request.scope.get("server") or (None, None)

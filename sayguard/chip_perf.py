@@ -5,14 +5,14 @@ pyhailort's `Device.control.query_performance_stats` keeps Python's GIL while th
 API (5.3 to 5.5) has no such call, so `tools/sg_hailo_perf/` is a small C++ DLL with a C entry point, called here
 through ctypes, which lets go of the GIL for the whole call (same test: no Python thread waited longer than with no
 reading at all). The HailoRT docs say "Linux only"; on the UGen300 the call goes to the chip's own system, and it
-works on Windows. Measured numbers stay in the PR (AGENTS.md section 8, item 9).
+works on Windows. Measured chip numbers are not published, so none are written here.
 
 A sampler thread reads it while someone asks (GET /api/compute?chip=1) and stops IDLE_STOP_S after the last question.
 It reads only while the chip session has the chip open. Each reading is a connection of its own: the DLL opens it,
 measures and closes it inside one call (EVERY_S says why). At exit the sampler is stopped before the chip session
 releases the chip. The values are the chip's own: nnc_pct (the neural-network core), cpu_pct (the chip's CPU), the
-chip's memory. Measured chip numbers: only the compute monitor shows them, as the captain decides (AGENTS.md
-section 8, item 9).
+chip's memory. Measured chip numbers are not published: only the compute monitor shows them, and only when it is
+asked to (--show-chip).
 
 Without the DLL (SAYGUARD_CHIP_PERF_DLL, else sayguard/native/sg_hailo_perf.dll) nothing runs: state "not_installed".
 """

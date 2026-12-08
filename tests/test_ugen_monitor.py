@@ -1,5 +1,5 @@
 """tools/ugen_monitor, the compute monitor shown next to SayGuard: the numbers measured on the chip stay out of the
-public view (AGENTS.md section 8 item 9), and the page is built on any laptop CPU. workloads.py needs only the standard
+public view (they are not published), and the page is built on any laptop CPU. workloads.py needs only the standard
 library; monitor.py and probe_win.py read Windows counters and are checked by hand on laptop 2."""
 from __future__ import annotations
 

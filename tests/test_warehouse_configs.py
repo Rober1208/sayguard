@@ -33,7 +33,7 @@ def _detector_comments(path):
 
 @pytest.mark.parametrize("path", CONFIGS, ids=lambda p: p.name)
 def test_no_measured_chip_number_in_the_detector_comments(path):
-    """AGENTS.md section 8, rule 9: numbers measured on the chip stay out of the repo. The 10 FPS in the comment is the
+    """Numbers measured on the chip stay out of the repo (they are not published). The 10 FPS in the comment is the
     spec, not a measurement; a load percentage (derived from a measurement) must not be there. Every number must be a
     spec or HEF-shape figure, on any line of the detector block."""
     comments = _detector_comments(path)

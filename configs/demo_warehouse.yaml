@@ -1,4 +1,4 @@
-# 12/19 demo, warehouse mode (B16, #53), on demo laptop 2 with the UGen300 (docs/DEMO_CHECKLIST.md).  Recorded
+# 12/19 demo, warehouse mode (B16, #53), on demo laptop 2 with the UGen300.  Recorded
 # footage: twelve synchronized, calibrated cameras of one warehouse, fused on its floor plan (each worker counted
 # once).  Every camera is a file on this laptop, so the cable to laptop 1 plays no part here.
 #
@@ -26,7 +26,7 @@ site:
   zone: warehouse
   plan_width: 960
 
-# The chip's numbers are never shown to others (AGENTS.md section 8, item 9).
+# The chip's numbers are never shown to others: they are not published.
 dashboard:
   chip_numbers: hide
 
