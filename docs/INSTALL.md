@@ -172,7 +172,7 @@ the machine with the UGen300 attached (see [UGEN300.md](UGEN300.md)).
 All in a clean Windows 11 Pro VM (VirtualBox 7.2.0, zh-TW, version 26H2, OS build 26300.9457), **without a UGen300
 plugged in**. Each scenario starts from the same clean snapshot (the one made for C0, #45), with the MSI copied to the VM and an administrator
 PowerShell open at the desktop, except those marked "On that machine", which continue on the machine of the row above.
-`step.ps1` (row 4) is a small logging wrapper around the command shown; its full text is in the PR's evidence comment.
+`step.ps1` (row 4) is a small logging wrapper around the command shown.
 
 | # | Scenario | Result |
 | --- | --- | --- |

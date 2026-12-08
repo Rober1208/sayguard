@@ -12,9 +12,9 @@
 
 **這份文件和任務本身的寫法不一致時，以這份文件為準**；刻意取代任務寫法的地方，都會寫「取代」。
 
-括號裡的任務代號（例如（B4））代表由那張任務實作；沒標代號的，就是 PR #9 和這個 PR 合併後程式已經這樣運作。
+括號裡的任務代號（例如（B4））代表由那張任務實作；沒標代號的，就是程式已經這樣運作。
 
-這個 PR 本身加上：
+共用的部分在這幾個模組：
 
 - `sayguard/runtime.py`（第 4 節）；
 - `sayguard/state.py`（第 7 節）；
@@ -24,9 +24,8 @@
 
 - C2 負責服務那一側：`uvicorn.Server`、把它放在 `app.state.server`，以及結束代碼 3（第 1、5 節）。
 - B5（#32）已經接上：`bind_host` 和 `--host auto`、`proxy_headers=False`、`serve.lock`（第 2 節「啟動」第 1 步），以及 `reset-pin` 子指令（第 4、5 節）。
-- 其他部分在各項功能上線時接上：
-  - 命令列覆寫參數：PR #9 和這個 PR 合併後立刻接；
-  - `load_and_build` 和它的退回機制（第 2 節「啟動」第 2～4 步）：B4 之後。
+- 命令列覆寫參數已經接上。
+- 剩下的 `load_and_build` 和它的退回機制（第 2 節「啟動」第 2～4 步）在 B4 之後接上。
 
 1. [平台、安裝路徑和埠](#1-平台安裝路徑和埠)
 2. [設定：基礎 YAML 和 local.yaml](#2-設定基礎-yaml-和-localyaml)
@@ -90,7 +89,7 @@ CI 的單元測試跑在 Linux 上，所以呼叫 Windows API 的程式，在測
 
 **服務（C2）**
 
-這張表取代 PR #5 裡的 WinSW 設定草稿。
+這張表取代先前的 WinSW 設定草稿。
 
 | | |
 |---|---|
@@ -414,7 +413,7 @@ shifts:
 
 **攝影機測試回什麼**（B6）
 
-- 欄位組不出網址時回 422 `{code, message}`：`invalid_ip`、`invalid_port`、`invalid_url`（包括 `file:` 網址）、`invalid_channel`、`single_channel`、`unknown_brand`、`credentials_twice`、`invalid_stream`、`invalid_credentials`（帳號或密碼裡有控制字元）、`field_too_long`。這取代 B6 之前 `/api/cameras/test` 和 `/api/cameras/nvr-channels` 回的 400 加中文字串（PR #79 初審第 3 點的決定）。`POST` 和 `PATCH /api/cameras` 用同一個函式、同樣的順序檢查欄位，回同樣的 code，所以測試接受的欄位，存檔也接受：
+- 欄位組不出網址時回 422 `{code, message}`：`invalid_ip`、`invalid_port`、`invalid_url`（包括 `file:` 網址）、`invalid_channel`、`single_channel`、`unknown_brand`、`credentials_twice`、`invalid_stream`、`invalid_credentials`（帳號或密碼裡有控制字元）、`field_too_long`。這取代 B6 之前 `/api/cameras/test` 和 `/api/cameras/nvr-channels` 回的 400 加中文字串（程式審查時的決定）。`POST` 和 `PATCH /api/cameras` 用同一個函式、同樣的順序檢查欄位，回同樣的 code，所以測試接受的欄位，存檔也接受：
   - 位址只填主機或 IP，可加 `:通訊埠`；貼上 `rtsp://` 或路徑，兩邊都是 `invalid_ip`；
   - `port` 不在 1–65535 時是 `invalid_port`，就算位址裡自己帶了 `:通訊埠` 也一樣；
   - `stream` 只能是 `sub` 或 `main`（空字串是 `invalid_stream`）；自訂網址是單一串流，`channel` 不是 1 就是 `single_channel`；
@@ -587,7 +586,7 @@ unprotect(token: str) -> str      # 讀不了的一律丟 ValueError
   - `/api/notify/test`。
 - **會重建的寫入**不拿共用閘門，改由 `rebuild()` 獨占閘門。
   - 它們就是所有會呼叫 `rebuild()` 的寫入，不多也不少；路徑統一列在 `cameras.py` 的一份清單裡。
-  - 目前清單上有 `POST /api/cameras`、B9 的 `POST /api/cameras/batch`、`PATCH` 和 `DELETE /api/cameras/{id}`，以及 B12 的 `PATCH /api/zones/{id}`。B12 的靈敏度跟著規則存，不會重建。新增會呼叫 `rebuild()` 的寫入時，要在同一個 PR 把路徑加進這份清單。
+  - 目前清單上有 `POST /api/cameras`、B9 的 `POST /api/cameras/batch`、`PATCH` 和 `DELETE /api/cameras/{id}`，以及 B12 的 `PATCH /api/zones/{id}`。B12 的靈敏度跟著規則存，不會重建。新增會呼叫 `rebuild()` 的寫入時，要在同一個變更裡把路徑加進這份清單。
   - `rebuild()` 先等共用的請求做完；獨占期間，其他寫入一律回 503 並帶 `Retry-After: 2`。這樣換 pipeline 時不會有寫入落進來，重建也不會等到自己。
   - **漏列會立刻出錯。** middleware 會在一個 context variable 裡標記「正拿著共用閘門」；呼叫端拿著共用閘門時，`rebuild()` 會丟 `RuntimeError`，所以漏列的路徑會在測試裡失敗，而不是卡住。
 - **router 自己絕不拿閘門。**
@@ -711,7 +710,7 @@ async def plain(request: Request, lang: str = "zh", rt: Runtime = Depends(get_ru
   - B4 讓 `errDetail` 在 `detail` 是物件時顯示 `message`，因為 B4 是第一個回這種錯誤（`settings_off`）的任務；同一個變更裡，也讓 `api()` 丟出的例外保留 `code`（第 12 節）。在那之前，router 用純字串回英文訊息。
   - 除此之外，純字串的 `detail` 只用在只有開發者會看到的錯誤。
 - **`ChipUnavailable`**（第 8 節）一律回 503，`Retry-After` 帶它的 `retry_in_s`；是 `None` 時帶 30。
-  - `/api/asr` 的轉換由 A9 在它的 PR 裡加上。
+  - `/api/asr` 會做這個轉換。
   - 規則解析和日報本來就會接住語言模型的錯誤，改走純程式的做法。
 - **名稱和時間**：JSON 欄位名稱用 snake_case；時間用 `ts`，單位是 Unix 秒，跟 `/api/events` 一樣。
 
@@ -986,7 +985,7 @@ PIN 檔存在但讀不到，在這裡算成沒有能用的 PIN：非 loopback �
 
 **`sayguard/state.py` 提供 `build_state(app) -> dict`**，`/api/state` 回傳的內容全部由它組出。
 
-- 這個 PR 已經加上，內容是現有的欄位加上 `config_state`。
+- 它回傳現有的欄位加上 `config_state`。
 - `/api/state` 回傳它，C4 也呼叫同一個函式，兩邊永遠一致。
 - 它會卡住，所以要用 `run_in_threadpool` 呼叫。
 - 各任務把自己的部分加進去：
@@ -1013,7 +1012,7 @@ PIN 檔存在但讀不到，在這裡算成沒有能用的 PIN：非 loopback �
     "active": ["detector"],              // 這一刻正在晶片上跑的模型
     "generating": false     // active 裡有 llm 或 asr 時為 true，這時偵測可能變慢（A11 讀它）
   },
-  "config_state": {"code": "ok", "error": null},                                      // 這個 PR；B4 加上 "loading"
+  "config_state": {"code": "ok", "error": null},                                      // B4 加上 "loading"
   "network": {"lan": false, "public_network": false},                                 // B5
   "cameras": {"cam01": {"fps": …, "online": true, "people": 2, "no_helmet": 0,
                         "reason": null, "offline_since": null,                       // B7 加上 reason、offline_since
@@ -1242,7 +1241,7 @@ asr:
 **在哪裡呼叫**
 
 - **語言模型**：`Pipeline.__init__` 照舊建 `self.llm`，A8 把那一行改成 `make_llm(cfg)`。其他地方都照舊用 `pipe.llm`。
-- **語音模型**：放在 `app.state.asr`，這個 PR 已經把它從 `create_app` 的閉包搬過去。
+- **語音模型**：放在 `app.state.asr`，是從 `create_app` 的閉包搬過去的。
   - A9 把 `server.py` 裡建它的那一行改成 `make_asr(cfg)`，並在每次呼叫時傳 `vocabulary=site_vocabulary(當下的 cfg)`。
   - 在那之前，重建時怎麼處理它，見第 3 節。
 
@@ -1258,7 +1257,7 @@ asr:
 存檔和計數：
 
 - `kind` 是 `events` 表的新欄位，預設 `violation`。
-- 升級時，`rule_id` 以 `system_` 開頭的舊資料改成 `system`，並把 `verified` 設成 `null`（PR #5 的草稿把它們記成已確認）。它們的 `extra` 不改，所以這些舊資料可能有連續兩筆斷線、`reason` 是 `no_frames` 或 `stream_stopped`，以及沒有 `offline_s` 的恢復事件。最後一筆舊的攝影機事件是斷線的攝影機，升級後算還在斷線：等它送出畫面，會記一筆恢復，`offline_s` 可能長達好幾天。
+- 升級時，`rule_id` 以 `system_` 開頭的舊資料改成 `system`，並把 `verified` 設成 `null`（先前的草稿把它們記成已確認）。它們的 `extra` 不改，所以這些舊資料可能有連續兩筆斷線、`reason` 是 `no_frames` 或 `stream_stopped`，以及沒有 `offline_s` 的恢復事件。最後一筆舊的攝影機事件是斷線的攝影機，升級後算還在斷線：等它送出畫面，會記一筆恢復，`offline_s` 可能長達好幾天。
 - `counts()` 和 `alerts_24h` 只算違規。
 - `/api/events` 每一筆都帶 `kind` 和 `seq`，也接受 `?kind=violation|system`。
 - store 另外新增 `system_count(t0, t1)`、`offline_since()`（第 7 節），`recent()` 和 `between()` 也多了 `kind` 參數。

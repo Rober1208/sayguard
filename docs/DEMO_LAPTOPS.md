@@ -201,5 +201,5 @@ it is set: run `-Step Updates` again within 35 days before 12/19, and look that 
 ### Not done here
 
 - There is one UGen300 for the whole team. Since 11/25 it has been on laptop 2.
-- The script has not been run on a re-imaged laptop (the issue does not ask for it); the three laptop steps and the lid setting
+- The script has not been run on a re-imaged laptop; the three laptop steps and the lid setting
   were tried in a clean Windows 11 VM only, and a VM has no lid.
