@@ -8,7 +8,7 @@ Why not pyhailort: `Device.control.query_performance_stats` keeps the GIL while 
 (12/5) every Python thread stopped for longer than the sample and the detector's batch took much longer. Through this
 DLL no Python thread waited longer than with no reading at all. HailoRT's C API (5.3 to 5.5) has no performance-stats
 call. The HailoRT docs say "Linux only", but on the UGen300 the call goes to the chip's own system and works on
-Windows. The measured numbers are in the PR, not here (AGENTS.md section 8, item 9).
+Windows. Measured chip numbers are not published, so none are written here.
 
 Each `sg_perf_query` opens its own connection to the chip, measures and closes it before it returns (version 2,
 `sg_perf_version()`): a connection kept open between readings slowed SayGuard's detector, and the DLL then holds

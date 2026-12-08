@@ -86,7 +86,7 @@ def saves_settings(cfg: Mapping[str, Any]) -> bool:
 
 def hide_chip_numbers(cfg: Mapping[str, Any]) -> bool:
     """Whether the dashboard and the status page leave out the chip's numbers (frame rates, latencies, the load):
-    measured chip numbers are never shown to others (AGENTS.md section 8, item 9; B16).  `dashboard.chip_numbers`
+    measured chip numbers are never shown to others (B16).  `dashboard.chip_numbers`
     is hide, show or auto (the default, also for any other value): auto hides them whenever a model of this config
     runs on the UGen300 (a `hailo` backend for the detector, the language model or speech; `clip_hailo` for the
     check), so the installed product.yaml hides them and the Stage I configs on a PC still show their estimates."""

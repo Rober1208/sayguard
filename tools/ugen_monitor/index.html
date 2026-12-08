@@ -648,7 +648,7 @@ function render(s) {
   else if (s.state_age_s != null && s.state_age_s > 4) warn.push(T("slowState")(s.state_age_s));
   if (s.elevated === false) warn.push(T("adminNote"));
   $("warn").className = "warnbar" + (warn.length ? " show" : "") + (lastErr ? " bad" : ""); $("warn").textContent = warn.join("  ");
-  // a snapshot made for an illustration says so on the page itself (team rule: simulated data is labelled)
+  // a snapshot made for an illustration says so on the page itself (simulated data is always labelled)
   const simKeys = (s.sim && s.sim.keys) || [];
   const q = lang === "zh" ? (x) => "「" + x + "」" : (x) => "“" + x + "”";
   const simRows = (s.workloads || []).filter((w) => simKeys.includes(w.key));
@@ -702,7 +702,7 @@ function render(s) {
   }
   const act = (k) => byKey[k] && byKey[k].state === "active";
   // A line moves while any of its workloads runs. It is drawn purple when only simulated work keeps it
-  // moving (team rule: anything simulated must be labelled as simulated).
+  // moving (anything simulated must be labelled as simulated).
   const setE = (id, keys, slow) => {
     const e = $(id); if (!e) return;
     const on = keys.filter(act);

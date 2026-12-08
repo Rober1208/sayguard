@@ -11,7 +11,7 @@ of time the chip had SayGuard work in flight.
   it to the chip session until its result is back. That includes the USB transfers and the host-side steps inside
   the job (the detector's letterbox and box decoding, the same span as `stats.det_batch_ms`): it is how long the
   chip had SayGuard's work, not the chip's internal core utilization. It is a measured chip number: the dashboard
-  and the status page do not show it (AGENTS.md section 8, item 9; config.hide_chip_numbers).
+  and the status page do not show it (measured chip numbers are not published; config.hide_chip_numbers).
 - process: SayGuard's own CPU as busy cores, and on Windows split by the kind of thread (the module a thread
   started in, and FFmpeg's thread names), with the keys of the monitor's probe: decode, opencv, blas, python, main,
   other. Inside its own process this needs no administrator rights (from outside it does: SayGuard is a service).

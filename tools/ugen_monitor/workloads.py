@@ -12,7 +12,7 @@ Costs are public figures, all as FLOPs = 2 x multiply-adds (the convention of Ul
 - UGen300-USB-8G (ASUS tech spec): Hailo-10H, 40 TOPS INT4 / 20 TOPS INT8, 8 GB LPDDR4, USB 3.1 Gen2, 2.5 W typical.
 
 Nothing here is measured on the chip.  Numbers that are (in /api/state: stats.*, cameras.*.fps, hailo.*, *.avg_ms,
-open_vocab.ms) go into the snapshot only with --internal: team rule, AGENTS.md section 8 item 9.  The configured frame
+open_vocab.ms) go into the snapshot only with --internal: measured chip numbers are not published.  The configured frame
 rate (streams.fps) is left out too unless --show-rate or --internal, because SayGuard's own dashboard hides it.
 """
 from __future__ import annotations

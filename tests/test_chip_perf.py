@@ -16,7 +16,7 @@ from sayguard.chip_perf import ChipPerf
 
 
 class FakeDll:
-    # made-up values, nothing like a real reading (AGENTS.md section 8, item 9)
+    # made-up values, nothing like a real reading (measured chip numbers are not published)
     def __init__(self, rc=0, nnc=25.0, cpu=30.0, used_kib=128 * 1024, total_kib=1024 * 1024):
         self.rc, self.nnc, self.cpu, self.used, self.total = rc, nnc, cpu, used_kib, total_kib
         self.queries = []

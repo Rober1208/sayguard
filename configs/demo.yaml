@@ -1,12 +1,12 @@
-# 12/19 demo (B16, #53; the captain's single setting of 12/2), on demo laptop 2 with the UGen300 (docs/DEMO_LAPTOPS.md,
-# docs/DEMO_CHECKLIST.md).  It replaces the two modes (demo_helmet.yaml, demo_warehouse.yaml, kept but no longer used
+# 12/19 demo (B16, #53; the captain's single setting of 12/2), on demo laptop 2 with the UGen300 (docs/DEMO_LAPTOPS.md).
+# It replaces the two modes (demo_helmet.yaml, demo_warehouse.yaml, kept but no longer used
 # in the demo): no mode to switch, no floor plan.  Everything runs on this PC with no internet and no PyTorch: the
 # models are demo_helmet.yaml's (detector, check and language model on the chip), except speech: SenseVoice-Small with
 # its encoder on the chip (#164) instead of Whisper-Small.  c1's
 # `tools/demo/provision_laptop2.ps1 -Step Mode -Mode demo` (C10, #52) points the SayGuard service at this file, so the
 # service starts with it after a cold boot (@work is then %ProgramData%\SayGuard).
 #
-# 16 cameras (the captain, 12/2; #138 comment 7337026085), no local copy anywhere:
+# 16 cameras (the captain, 12/2; #138), no local copy anywhere:
 # - cam01-cam13 are laptop 1's simulated cameras (tools/camsim, scripts/fake_cameras.py): Hikvision paths, laptop 1 at
 #   192.0.2.1, port 8554, sub stream, no login.  Laptop 1 sends them in this order (camsim.env.cmd):
 #     --channels 13 --codec h264 --names W09-01,...,W09-12,Hardhat --input <folder> --input webcam
@@ -21,8 +21,8 @@
 # Both warehouses: NVIDIA PhysicalAI-SmartSpaces, MTMC_Tracking_2026 (synthetic, CC BY 4.0).  site_name, the Site line
 # at the top of the dashboard, says so.  The long form, "All warehouse videos: NVIDIA PhysicalAI-SmartSpaces open dataset
 # (synthetic, CC BY 4.0) · Hardhat: live webcam", is cut off at 1536 px wide (a 1920 px laptop screen at 125 %), so
-# this is a short one: written by lead, approved by the captain on 12/2 (#53 comment 7345852307).  The run-through
-# checks on laptop 2's own screen that it is whole and clear of "SayGuard" (docs/DEMO_CHECKLIST.md, section 6).
+# this is a short one: written by lead, approved by the captain on 12/2 (#53).  The run-through
+# checks on laptop 2's own screen that it is whole and clear of "SayGuard".
 # The hard-hat detector boxes heads and hard hats, not whole people or robots, so the warehouse tiles show heads only.
 # The first full run says how the chip copes with 16 cameras (#138).
 
@@ -30,7 +30,7 @@ local_file: "@work/state-demo/local.yaml"
 
 site_name: "Synthetic warehouse videos: NVIDIA, CC BY 4.0 · Hardhat: live webcam"
 
-# The chip's numbers (frame rates, latencies, the load) are never shown to others (AGENTS.md section 8, item 9).
+# The chip's numbers (frame rates, latencies, the load) are never shown to others: they are not published.
 dashboard:
   chip_numbers: hide
 

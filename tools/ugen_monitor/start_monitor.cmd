@@ -2,7 +2,7 @@
 rem SayGuard compute monitor, run ON LAPTOP 2.  Opens http://127.0.0.1:8090/ there.
 rem Asks for administrator rights (SayGuard runs as a service: needed to find it and split its CPU by task).
 rem Read-only: it never touches the UGen300.  Stops a copy that is already running, then starts.
-rem Options are passed on, e.g.  start_monitor.cmd --show-rate   (needs the captain's OK, see README.md)
+rem Options are passed on, e.g.  start_monitor.cmd --show-rate   (needs approval first, see README.md)
 rem Note: a monitor page open in Edge on laptop 2 is counted in the "Dashboard rendering" row.  Better: view it from
 rem laptop 1 with view_on_laptop1.cmd.
 rem fltmc works only as administrator (and, unlike "net session", does not need the Server service)

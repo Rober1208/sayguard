@@ -1,4 +1,4 @@
-"""B16 (#53): no chip numbers on screen where a model runs on the UGen300 (AGENTS.md section 8, item 9).
+"""B16 (#53): no chip numbers on screen where a model runs on the UGen300 (they are not published).
 
 config.hide_chip_numbers decides (dashboard.chip_numbers: auto | hide | show); /api/config hands it to the dashboard,
 the pipeline leaves the frame rate out of the tiles, and the status page leaves out the load estimate."""

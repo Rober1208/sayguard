@@ -15,7 +15,7 @@
    The speech light is named after the model asr.backend runs (Whisper, or SenseVoice on hailo_sensevoice), as the
    spoken-rule card in app.js does.
 
-   It shows no numbers (AGENTS.md section 8, item 9): lights and words only.  It is shown only where the dashboard
+   It shows no numbers (measured chip numbers are not published): lights and words only.  It is shown only where the dashboard
    hides the chip numbers (.kpis.no-chip, style.css), in the two places "Frames analysed / s" and the load leave free.
    Under Node (tests/test_chip_lights.py) it exports its logic and touches no DOM. */
 (function (root) {

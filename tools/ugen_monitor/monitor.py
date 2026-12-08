@@ -9,10 +9,10 @@ Run with SayGuard's own Python (it has psutil), as administrator (SayGuard runs 
 administrator rights its CPU cannot be split by task):
     "C:\\Program Files\\SayGuard\\python\\python.exe" monitor.py            -> http://127.0.0.1:8090
 Options:
-    --internal          also show the numbers measured on the chip (frame rate, batch time, load).  Team rule
-                        (AGENTS.md section 8 item 9): never in front of outsiders without the captain's OK.
+    --internal          also show the numbers measured on the chip (frame rate, batch time, load).  Never in front
+                        of outsiders without approval: measured chip numbers are not published.
     --show-rate         also show the compute the configured frame rate needs (cameras x streams.fps x cost per frame).
-                        Not measured, but SayGuard's dashboard hides the configured rate too: same OK needed.
+                        Not measured, but SayGuard's dashboard hides the configured rate too: same approval needed.
     --port N / --host H where to serve the page (default 127.0.0.1:8090, this laptop only)
     --replace           stop any other copy of this monitor first (e.g. one left running after a dropped SSH session)
     --exit-on-eof       exit when standard input closes (when started over SSH)
@@ -410,13 +410,13 @@ class Replayer(threading.Thread):
         # the page shows chip_perf whenever it is there
         if any(f.get("chip_busy") or f.get("chip_perf") or f.get("chip_shown") for f in frames) and not (show_chip or internal):
             raise SystemExit(f"{path} holds numbers measured on the UGen300 (recorded with --show-chip).  Replay it only "
-                             f"with --show-chip (the captain decides who sees it).")
+                             f"with --show-chip (needs approval first).")
         if any(f.get("mode") == "internal" for f in frames) and not internal:
             raise SystemExit(f"{path} was recorded with --internal: it holds chip numbers.  Replay it only with "
-                             f"--internal (team only, AGENTS.md section 8 item 9).")
+                             f"--internal (not for outsiders).")
         if any(f.get("rate") for f in frames) and not (show_rate or internal):
             raise SystemExit(f"{path} was recorded with --show-rate: it shows the configured frame rate.  Replay it "
-                             f"only with --show-rate (needs the captain's OK).")
+                             f"only with --show-rate (needs approval first).")
         # leave out start-up frames (no CPU numbers yet) and error frames
         self.frames = [f for f in frames if not f.get("error")
                        and not ((f.get("sayguard") or {}).get("found") and (f.get("sayguard") or {}).get("cores") is None)]
@@ -540,10 +540,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8090)
-    ap.add_argument("--internal", action="store_true", help="also show numbers measured on the chip (team rule: not for outsiders)")
-    ap.add_argument("--show-rate", action="store_true", help="also show the compute the configured frame rate needs (same rule)")
+    ap.add_argument("--internal", action="store_true", help="also show numbers measured on the chip (not for outsiders)")
+    ap.add_argument("--show-rate", action="store_true", help="also show the compute the configured frame rate needs (needs approval first)")
     ap.add_argument("--show-chip", action="store_true",
-                    help="also show how busy the UGen300 is with SayGuard's jobs (measured: the captain decides who sees it)")
+                    help="also show how busy the UGen300 is with SayGuard's jobs (measured: needs approval first)")
     ap.add_argument("--dump", type=int, metavar="N", help="print N snapshots as JSON lines and exit")
     ap.add_argument("--replay", type=Path, metavar="FILE", help="serve recorded snapshots, marked REPLAY")
     ap.add_argument("--no-browser", action="store_true", help="do not open the page")
