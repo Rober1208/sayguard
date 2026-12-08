@@ -105,21 +105,20 @@ _OPTIONAL_TEXT = {
 
 # On the chip (backend hailo) the speech and language models are Hailo GenAI files that the installer does not carry
 # (their licence): name the file, where to get it and where it goes.
-_STICK_GENAI = r"models\genai"
 _GENAI_DIR = r"C:\ProgramData\SayGuard\models\genai"
 _GENAI_MISSING = {
     "asr": {"zh": ("語音辨識的模型檔 Whisper-Small.hef 找不到。",
-                   f"偵測和警報不受影響，只是還不能用講的訂規則。請從 SayGuard 安裝隨身碟的 {_STICK_GENAI} 資料夾，"
-                   f"把 Hailo GenAI 模型檔複製到 {_GENAI_DIR}，再重新啟動 SayGuard。"),
+                   "偵測和警報不受影響，只是還不能用講的訂規則。請從 Hailo 官方取得 Hailo GenAI 模型檔，"
+                   f"複製到 {_GENAI_DIR}，再重新啟動 SayGuard。"),
             "en": ("The speech model file Whisper-Small.hef is missing.",
-                   "Detection and alerts are not affected; you just cannot speak a rule yet. Copy the Hailo GenAI model files from "
-                   f"the {_STICK_GENAI} folder of the SayGuard install USB stick to {_GENAI_DIR} and restart SayGuard.")},
+                   "Detection and alerts are not affected; you just cannot speak a rule yet. Get the Hailo GenAI model files "
+                   f"from Hailo's official source, copy them to {_GENAI_DIR} and restart SayGuard.")},
     "llm": {"zh": ("語言模型的模型檔 Qwen2.5-1.5B-Instruct.hef 找不到。",
-                   f"偵測和警報不受影響；口述訂規則會改用內建的簡單解析。請從 SayGuard 安裝隨身碟的 {_STICK_GENAI} 資料夾，"
-                   f"把 Hailo GenAI 模型檔複製到 {_GENAI_DIR}，再重新啟動 SayGuard。"),
+                   "偵測和警報不受影響；口述訂規則會改用內建的簡單解析。請從 Hailo 官方取得 Hailo GenAI 模型檔，"
+                   f"複製到 {_GENAI_DIR}，再重新啟動 SayGuard。"),
             "en": ("The language model file Qwen2.5-1.5B-Instruct.hef is missing.",
-                   "Detection and alerts are not affected; spoken rules use the built-in simple parser. Copy the Hailo GenAI model files from "
-                   f"the {_STICK_GENAI} folder of the SayGuard install USB stick to {_GENAI_DIR} and restart SayGuard.")},
+                   "Detection and alerts are not affected; spoken rules use the built-in simple parser. Get the Hailo GenAI model files "
+                   f"from Hailo's official source, copy them to {_GENAI_DIR} and restart SayGuard.")},
 }
 
 _CAMERA = {
