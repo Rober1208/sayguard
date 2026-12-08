@@ -211,7 +211,7 @@ def test_the_cpu_meter_counts_the_cpu_time_of_the_whole_tree():
         lt.time.sleep(3.0)               # a venv's python.exe starts the real one as its child: give both time
         m.sample()                       # the child is seen from here on
         lt.time.sleep(1.5)
-        # one busy grandchild: up to 100 % of one core (a busy loop got 44 % on the shared PC, Windows throttles
+        # one busy grandchild: up to 100 % of one core (a busy loop got 44 % on a test PC, Windows throttles
         # background processes); the old meter read about 0 here because it never counted the children
         assert m.sample() > 20
     finally:

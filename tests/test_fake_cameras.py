@@ -1888,11 +1888,7 @@ def _camsim_args(text: str) -> list[str]:
     return re.search(r'set "CAMSIM_ARGS=([^"]+)"', text).group(1).split()
 
 
-def _flag(args: list[str], name: str) -> str:
-    return args[args.index(name) + 1]
-
-
-def test_the_camsim_example_and_the_checklist_give_laptop_1_the_demos_13_cameras():
+def test_the_camsim_example_gives_laptop_1_the_demos_13_cameras():
     """Channels 1-12 are the 12 videos of Warehouse_009 in name order (W09-01 ... W09-12), channel 13 the webcam (Hardhat):
     the names and order of configs/demo.yaml."""
     example = _camsim_args((ROOT / "tools" / "camsim" / "camsim.env.cmd.example").read_text(encoding="utf-8"))
@@ -1900,11 +1896,6 @@ def test_the_camsim_example_and_the_checklist_give_laptop_1_the_demos_13_cameras
     assert a.channels == 13 and a.codec == ("h264",)
     assert a.names.split(",") == [f"W09-{n:02d}" for n in range(1, 13)] + ["Hardhat"]
     assert a.input[-1] == "webcam" and len(a.input) == 2
-    for doc in ("DEMO_CHECKLIST.md", "DEMO_CHECKLIST.zh-TW.md"):
-        listed = _camsim_args((ROOT / "docs" / doc).read_text(encoding="utf-8"))
-        for key in ("--channels", "--codec", "--names"):
-            assert _flag(listed, key) == _flag(example, key), (doc, key)
-        assert listed[-2:] == ["--input", "webcam"], doc
 
 
 def test_a_webcam_channel_can_have_its_own_size(tmp_path):

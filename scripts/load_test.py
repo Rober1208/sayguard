@@ -22,10 +22,10 @@ What it reports per N (results.json, and a table at the end):
   (the double-check and the language model come on top).  HailoRT's monitor (HAILO_MONITOR=1) wrote nothing on
   Windows, so there is no reading from the chip itself.
 
-The numbers are measurements on the chip: they stay in @work/results, never in the repo (AGENTS.md section 8,
-item 9). Use footage cleared for measurement. Keep Mixkit display clips and held-out test scenes out of the input folder.
+The numbers are measurements on the chip: they stay in @work/results, never in the repo. Use footage cleared for
+measurement. Keep Mixkit display clips and held-out test scenes out of the input folder.
 
-    python tools/chip.py start i29-load --wait -- python scripts/load_test.py --videos "@work/measurement/hardhat" --speech rule.wav
+    python scripts/load_test.py --videos "@work/measurement/hardhat" --speech rule.wav
     python scripts/load_test.py --videos "@work/measurement/hardhat" --cams 4 --seconds 60 --warmup 20   # text rule
     python scripts/load_test.py --videos "@work/measurement/hardhat" --set verifier.probe=@work/models/helmet_probe.npz
 """

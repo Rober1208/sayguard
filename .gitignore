@@ -15,19 +15,12 @@ datasets/
 state/
 # stills of third-party stock footage (Mixkit licence: no standalone redistribution); the deck lives in its artifact
 docs/deck/img/
-# personal hand-off notes
-docs/交件清單.md
 
 # Hailo build artefacts and the Dataflow Compiler wheel (Hailo Developer Zone licence, not redistributable)
 *.har
 *.whl
 # HailoRT writes this into the working directory
 hailort.log
-
-# 每個 agent 自己的設定（tools/team.py）
-.team-as
-.claude/settings.local.json
-.claude/worktrees/
 
 # C2: WinSW is downloaded at build time (installer/fetch_winsw.ps1), never committed
 installer/winsw/

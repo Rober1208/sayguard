@@ -1,7 +1,7 @@
 """C3 (#54): installer/test_service.ps1, the check of SayGuard as a Windows service (LocalSystem, Session 0).
 
 It needs the real service, an administrator and the chip, so what it does is shown in the PR report (run in a Windows 11 VM; the
-chip and camera checks come from the captain's run on the shared machine).  Here: it parses, its plan prints without touching
+chip and camera checks come from the captain's run on a PC with the UGen300).  Here: it parses, its plan prints without touching
 anything, and the checks the issue asks for are all in it.
 """
 from __future__ import annotations
