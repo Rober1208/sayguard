@@ -19,7 +19,7 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: .github/workflows/tests.yml
-      - name: psutil (tools/chip.py and tests/test_chiplock.py)
+      - name: psutil (sayguard's resource and compute readings, tests/test_load_test.py)
         run: python -m pip install psutil
       - name: ffmpeg (tests/test_asr_decode.py)
         run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg

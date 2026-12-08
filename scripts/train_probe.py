@@ -8,10 +8,9 @@ its weight decay picked on val.  Features come from the serving code, so trainin
   --backend hailo  sayguard.verify.ClipHailoBackend, the CLIP HEF   -> @work/models/helmet_probe_hailo.npz
                    on the UGen300
 
-The held-out test split is read only with --final-test: that flag is for the one scored run the team lead
-schedules (AGENTS.md section 6), never for picking anything.  Results go to @work/results/; only a --final-test
-run of the PC backend also writes docs/results/ (numbers measured on the chip stay out of the repo, AGENTS.md
-section 8).
+The held-out test split is read only with --final-test: that flag is for the one scored run, scheduled in
+advance, never for picking anything.  Results go to @work/results/; only a --final-test run of the PC backend
+also writes docs/results/ (numbers measured on the chip stay out of the repo).
 
 With --backend hailo the chip run and the fit may be two processes (the Python with HailoRT need not have
 PyTorch): the chip writes each split's features to @work/results/probe_hailo_feats_<split>.npz, --features-only
@@ -83,7 +82,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     ap.add_argument("--backend", choices=("pc", "hailo"), default="pc",
                     help="pc: CLIP in PyTorch; hailo: the CLIP HEF on the UGen300 (verifier.backend clip_hailo)")
     ap.add_argument("--final-test", action="store_true",
-                    help="also score the held-out test split: only for the one run the team lead schedules")
+                    help="also score the held-out test split: only for the one scored run, scheduled in advance")
     ap.add_argument("--crops-npz", help="train/val crops from this file instead of the dataset folder")
     ap.add_argument("--hef", help="CLIP HEF for --backend hailo (default: verifier.hef)")
     ap.add_argument("--out", help=f"head file (default: verifier.probe for pc, {HAILO_OUT} for hailo)")
@@ -107,7 +106,7 @@ def load_crops(split: str, crops_npz: str | None) -> tuple[list, np.ndarray, str
     if crops_npz and split != "test":
         with np.load(crops_npz) as z:
             if any(k.startswith("test") for k in z.files):
-                # the held-out test split must not travel with the train/val crops (AGENTS.md section 8, rule 9)
+                # the held-out test split must not travel with the train/val crops: it stays unseen until its one run
                 raise SystemExit(f"{Path(crops_npz).name} holds test crops: use a file with the train and val splits only")
             return list(z[f"{split}_x"]), np.asarray(z[f"{split}_y"]), f"{Path(crops_npz).name} {split}_x"
     per, seed = SPLITS[split]

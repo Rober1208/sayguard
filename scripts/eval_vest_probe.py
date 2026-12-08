@@ -1,5 +1,5 @@
 """Per-class check of the gate's vest probe on the val crops (scripts/build_vest_crops.py), and a picture of the
-crops it gets wrong.  Val only: the scored test is the team's own photos (AGENTS.md section 6).
+crops it gets wrong.  Val only: the scored test is the team's own photos (scored once, never used to pick a setting).
 
     python scripts/eval_vest_probe.py [--probe @work/models/vest_probe.npz] [--crops @work/results/vest_crops_trainval.npz]
 """

@@ -11,7 +11,7 @@ and "no_vest" boxes cover the torso, so each box gives one crop: grown by --pad,
 at run time.
 
 Only train and val come from here (scripts/train_probe.py --crops-npz refuses test crops): the scored test is the
-team's own photos of the demo vests, taken once (AGENTS.md section 6).
+team's own photos of the demo vests, taken once (scored once, never used to pick a setting).
 
     python scripts/build_vest_crops.py                       # -> @work/results/vest_crops_trainval.npz
     python scripts/train_probe.py --crops-npz <that file> --out @work/models/vest_probe.npz

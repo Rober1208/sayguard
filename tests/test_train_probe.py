@@ -153,7 +153,7 @@ def test_crops_npz_replaces_the_dataset_for_train_and_val(env, tmp_path):
 
 
 def test_crops_npz_with_test_crops_is_refused(env, tmp_path):
-    """The held-out split must not reach the shared machine inside a crops file."""
+    """The held-out split must not travel to the chip's PC inside a crops file."""
     x = np.zeros((2, 224, 224, 3), np.uint8)
     npz = tmp_path / "all.npz"
     np.savez(npz, train_x=x, train_y=np.array([1, 0]), val_x=x, val_y=np.array([1, 0]), test_x=x, test_y=np.array([1, 0]))

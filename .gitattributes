@@ -1,5 +1,4 @@
-# git hooks 是 sh 腳本，一律用 LF，不然在 Windows 上會壞
-.githooks/* text eol=lf
+# sh 腳本一律用 LF，不然在 Windows 上 checkout 之後會壞
 *.sh text eol=lf
 
 # Windows 批次檔一律用 CRLF：cmd.exe 讀 LF 的 .cmd 會讀壞（goto、標籤和中文行會錯位）

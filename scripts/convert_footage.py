@@ -3,7 +3,7 @@
 Every clip of configs/demo_footage.yaml becomes one file per format it is made in: the config's `formats`
 (720p H.264, what laptop 1 plays) plus the clip's own `extra_formats` (H.265 for the compatibility example),
 as <out>/<resolution>_<codec>/<id>.mp4. The ids are cam01 ... cam08, the names laptop 1 reads from its
-streams folder in name order (docs/DEMO_CHECKLIST.md): copy <out>/720p_h264/*.mp4 into it. Each file
+streams folder in name order: copy <out>/720p_h264/*.mp4 into it. Each file
 - is a seamless loop: the last `crossfade_s` seconds of the cut are blended into its first ones, so when
   the player starts over there is no jump (a plain loop of a clip jumps; this one fades through it);
 - is repeated until it is at least `min_loop_s` long, so a player that loops it does so rarely;

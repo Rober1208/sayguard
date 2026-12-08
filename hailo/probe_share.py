@@ -1,12 +1,11 @@
 """Can the language model, speech and the detector share one UGen300?  (A2, #16)
 
-One script answers the five questions of the task.  Run it on the shared chip machine as one
-labelled job, so that the two programs of a test start inside the same job and never fight over
-the chip with a second job:
+One script answers the five questions of the task.  Run it on the PC with the UGen300 while nothing
+else uses the chip, so that the two programs of a test are the only ones that open it:
 
-    chip start i16-share --wait -- python hailo/probe_share.py --mode inproc  --hef <helmet.hef> --llm-hef <qwen.hef>
-    chip start i16-share --wait -- python hailo/probe_share.py --mode ollama  --hef <helmet.hef> --model <name>
-    chip start i16-share --wait -- python hailo/probe_share.py --mode cpu     --hef <helmet.hef> --model <name>
+    python hailo/probe_share.py --mode inproc  --hef <helmet.hef> --llm-hef <qwen.hef>
+    python hailo/probe_share.py --mode ollama  --hef <helmet.hef> --model <name>
+    python hailo/probe_share.py --mode cpu     --hef <helmet.hef> --model <name>
 
   (a) --mode ollama   hailo-ollama is a separate program.  The script opens the chip for the
                       detector, starts hailo-ollama as its child (--ollama-cmd), sends it a first
@@ -39,8 +38,8 @@ The detector part times the chip call and the host-side work around it, but not 
 sayguard/detectors/hailo_backend.py, so compare the three phases of one run with each other, not
 with the detector's own frame rate.
 
-A run takes at most --max-minutes (the shared-machine rule is 30).  The script stops what it
-started when it ends.  If the job is killed hard, the hailo-ollama it started can stay behind;
+A run takes at most --max-minutes (default 25).  The script stops what it
+started when it ends.  If the run is killed hard, the hailo-ollama it started can stay behind;
 its process id is printed when it starts.
 """
 from __future__ import annotations

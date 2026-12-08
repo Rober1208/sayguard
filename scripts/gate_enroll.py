@@ -11,7 +11,7 @@ never in the repository, never on GitHub.
     python scripts/gate_enroll.py check --photos <folder>     # each photo against everyone registered
 
 `check` is for choosing the threshold on photos that were not used to register (a validation set); the scored
-test is the run at the door, once (AGENTS.md section 6).
+test is the run at the door, once (never used to pick a setting).
 """
 from __future__ import annotations
 

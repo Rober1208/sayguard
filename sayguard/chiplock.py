@@ -1,5 +1,5 @@
 """Who holds the UGen300. Only one process can open the chip and HailoRT's error does not say who
-has it, so HailoDetector and tools/chip.py take this lock first. The operating system drops the lock
+has it, so HailoDetector takes this lock first. The operating system drops the lock
 when the process ends, however it ends, so a crash never leaves the chip marked as taken.
 
 Share it between accounts or folders on one machine with SAYGUARD_CHIP_LOCK (a path everyone can
@@ -18,7 +18,7 @@ from pathlib import Path
 log = logging.getLogger("sayguard.chiplock")
 
 LOCK_BYTE = 1 << 30                 # far past the details: Windows cannot read a locked byte range
-HELD_ENV = "SAYGUARD_CHIP_HELD"     # tools/chip.py sets this for the command it runs
+HELD_ENV = "SAYGUARD_CHIP_HELD"     # set by a parent that already holds the lock, for the command it runs
 
 
 def lock_path() -> Path:

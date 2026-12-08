@@ -136,7 +136,7 @@ def sentence_sets(dev: bool, site_cfg: dict, wh_cfg: dict) -> list[tuple]:
 def result_dirs(dev: bool, work_only: bool, on_chip: bool = False) -> list[Path]:
     """Where the results go: SAYGUARD_WORK/results always; docs/results only for a full held-out run that was not
     asked to stay in the work folder and ran nothing on the UGen300: the rows hold per-recording times (asr_ms), and
-    numbers measured on the chip stay out of the repo (AGENTS.md, section 8.9)."""
+    numbers measured on the chip stay out of the repo."""
     if dev or work_only or on_chip:
         return [work_dir() / "results"]
     return [work_dir() / "results", DOCS_RESULTS]
