@@ -291,7 +291,7 @@ function Step-Mode {
 }
 
 function Step-Clean {
-    # Laptop 2 keeps only what the demo uses (captain, 12/2).  Only after the service runs configs\demo.yaml: the old
+    # Laptop 2 keeps only what the demo uses (12/2).  Only after the service runs configs\demo.yaml: the old
     # modes' recordings, floor plans, warehouse detector, state folders and config files are of no use to it any more.
     $xmlPath = Join-Path $AppDir 'sayguard-service.xml'
     $xml = Read-InstalledFiles {

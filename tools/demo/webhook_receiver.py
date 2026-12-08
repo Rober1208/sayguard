@@ -10,7 +10,7 @@ refreshes itself, and prints one line per alert in its console.
 
 On laptop 2, in Integrations, add a webhook output with the URL http://192.0.2.1:9000/sayguard (any path works) and
 press its test button: the test alert shows on laptop 1 within a second.  Open http://192.0.2.1:9000/ on laptop 1 to
-see the alerts.  Windows asks laptop 1 for a firewall rule for TCP 9000 the first time (docs/DEMO_CHECKLIST.md).
+see the alerts.  Windows asks laptop 1 for a firewall rule for TCP 9000 the first time; allow it.
 
 It keeps the last 100 alerts in memory only (nothing is written to disk), takes one alert per `id` (a later send of the
 same alert, with the double-check's verdict, updates it) and drops a repeated X-SayGuard-Delivery.  It is a demo

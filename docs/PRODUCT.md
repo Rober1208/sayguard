@@ -2,7 +2,7 @@ English | [繁體中文](PRODUCT.zh-TW.md)
 
 # Product direction: install it like any other device
 
-The team captain set this direction on 2026-11-03 for Stage II. This page records the
+The team set this direction on 2026-11-03 for Stage II. This page records the
 requirements; the design follows once the open questions below are settled.
 
 ## Who it is for

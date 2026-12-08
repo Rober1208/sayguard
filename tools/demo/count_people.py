@@ -10,7 +10,7 @@ It needs nothing but Python's standard library:
 
 It reads http://127.0.0.1:8000/api/state once a second (a read on laptop 2 itself needs no PIN) and keeps only cam01-
 cam12, the twelve Warehouse_009 streams.  cam14-cam16 play Warehouse_010, a held-out test scene: N is never chosen on
-them (the captain, 12/2), so they are not read into any file, and no option brings them in.
+them (decided 12/2), so they are not read into any file, and no option brings them in.
 
 A tile is lit at a sample when its count is above N: the count rule's red bar is drawn on every frame whose count is
 above N, at once (its min_duration_s, 2 s at medium sensitivity, only delays the alert event and the tile's flash).
@@ -22,7 +22,7 @@ The files go to a new folder under <home>\\b18_counts\\ (never into the reposito
     samples.csv   the time, then the people count of each Warehouse_009 camera (blank while offline)
     table.md      the N table and the suggested range, for #153
     fps.csv       each Warehouse_009 camera's frame rate, per second: for the issue only, never the repository
-                  (the chip's numbers stay out of repo files, AGENTS.md section 8, item 9)
+                  (the chip's numbers stay out of repo files)
 """
 from __future__ import annotations
 

@@ -100,15 +100,15 @@ with the 0.939 in the README (a different evaluation).
   dashboard shows this estimate live ("Est. UGen300 load"). It counts the chip's inference only: on
   the device every batch also waits for the host to prepare the frames and for the USB transfer, so a
   box fills up sooner than this estimate says. How many cameras one box keeps at the configured frame
-  rate is measured end to end on the device (step 4 of the plan below); those figures are kept with
-  the team, not in this repository.
+  rate is measured end to end on the device (step 4 of the plan below); those figures are not kept
+  in this repository.
 - **Language models run on demand.** Whisper and Qwen2.5 only run when someone speaks a rule or a
   report is due, so they add no steady load. From the reference speeds we estimate about 2.4 s to
   transcribe a 5-second spoken rule, about 11.3 s to turn it into a rule, and about 48 s for a
   daily report written entirely by the LLM. A rule takes 0.35–0.40 s on average on the PC (at most 0.64 s), so the device is
   slower, but an officer adds a few rules a day and confirms each one anyway. The first spoken rule
-  after a start also loads both models onto the chip, and the cameras pause while they load, so the
-  demo checklist speaks one throwaway rule after every restart.
+  after a start also loads both models onto the chip, and the cameras pause while they load, so before a
+  demo, speak one throwaway rule on laptop 2 and cancel it after every restart.
 
 ## Stage II port plan (Nov 6 – Dec 4)
 
@@ -122,7 +122,7 @@ with the 0.939 in the README (a different evaluation).
    Whisper-Small and Qwen2.5-1.5B and run them through HailoRT's GenAI API in SayGuard's own process
    (hailo-ollama, the first plan, would be a second process). Re-run the same spoken-rule and report
    tests on the device.
-4. **End-to-end test on the team's shared machine.** The plan was the ASUS test space; on Nov 12 the
+4. **End-to-end test on a test host.** The plan was the ASUS test space; on Nov 12 the
    team decided not to wait for it. One host and one UGen300 run the whole pipeline on simulated
    H.265 sub-streams (4 and 8 cameras, then 12 and 16) while rules are spoken, and
    `scripts/load_test.py` measures the frame rate per camera, alert and double-check latency, host

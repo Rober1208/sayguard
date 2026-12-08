@@ -9,8 +9,8 @@ synchronized, calibrated camera recordings from its own disk. Both sets of video
 
 ## Ten Mixkit clips for the hard-hat fallback
 
-If you need to make your own streams, use the ten [Mixkit](https://mixkit.co/) clips below
-([laptop setup guide](LAPTOP_TEST.zh-TW.md), section 2, step 6). The [Mixkit Stock Video Free License](https://mixkit.co/license/#videoFree)
+If you need to make your own streams, use the ten [Mixkit](https://mixkit.co/) clips below.
+The [Mixkit Stock Video Free License](https://mixkit.co/license/#videoFree)
 allows their use without attribution. For each camera, `scripts/make_streams.py` starts at the listed offset
 and produces a silent 60 s clip at 960 px wide and 10 fps, looping shorter clips as needed.
 
@@ -55,7 +55,7 @@ with floor plans and ground truth, licensed **CC BY 4.0**
 (10 fps), scaled to 1280 px, SayGuard overlays and face pixelation added. In the stage demo
 ([`configs/demo.yaml`](../configs/demo.yaml)), laptop 1 streams the 12 cameras of `train/Warehouse_009`, and laptop 2
 plays cameras 0, 5 and 10 of `train/Warehouse_010` from its own disk. `train/Warehouse_010` is a held-out test
-scene: it is played only on the two demo laptops and never used to tune any parameter (the captain, 12/2).
+scene: it is played only on the two demo laptops and never used to tune any parameter (decided 12/2).
 All SmartSpaces scenes used, including those used to train the detector, are listed in
 [LICENSES.md](LICENSES.md#nvidia-physicalai-smartspaces-scenes-used).
 
@@ -134,13 +134,12 @@ repeats its commands in its header; the evaluation itself is described in
 
 ## Demo footage package (demo laptop 1)
 
-On the stage, demo laptop 1 plays its eight cameras from recordings (hard-hat mode,
-[DEMO_CHECKLIST.md](DEMO_CHECKLIST.md)). The package is described by
+On the stage, demo laptop 1 plays its eight cameras from recordings (hard-hat mode).
+The package is described by
 [`configs/demo_footage.yaml`](../configs/demo_footage.yaml): one entry per camera with its source
 page, licence and credit line. Warehouse mode is not part of it: laptop 2 plays Warehouse_009 from
 its own disk ([`configs/demo_warehouse.yaml`](../configs/demo_warehouse.yaml)). The footage is not in
-this repository; the converted files are kept in the team's cloud storage and the lead is given the
-path privately.
+this repository; the converted files are kept in private storage.
 
 | Step | Command | What it does |
 |---|---|---|
@@ -159,12 +158,12 @@ is made in (720p H.264); a clip's `extra_formats` adds to it, and `--formats` re
 
 | Rule | Why |
 |---|---|
-| Every clip lists its source page, licence, licence text and credit line | The lead audits them before a clip is used; the credits below repeat them |
-| No retained test scene (W010, W013, W015, W018, W019, W022) is in the package; a clip of one would have to say `use: demo-laptops-only` | They may be shown on the two demo laptops only, never on the shared chip machine, and nothing may be tuned on them: warehouse mode shows Warehouse_009 instead (lead, #53) |
-| Mixkit clips are only shown: nothing is calibrated, tuned or measured on them | The Mixkit licence forbids using them to train or improve AI (lead's audit of 11/14, #44) |
+| Every clip lists its source page, licence, licence text and credit line | Each clip's licence is audited before it is used; the credits below repeat them |
+| No retained test scene (W010, W013, W015, W018, W019, W022) is in the package; a clip of one would have to say `use: demo-laptops-only` | They may be shown on the two demo laptops only, and nothing may be tuned on them: warehouse mode shows Warehouse_009 instead (#53) |
+| Mixkit clips are only shown: nothing is calibrated, tuned or measured on them | The Mixkit licence forbids using them to train or improve AI (licence audit of 11/14, #44) |
 | Hard-hat clips are downloaded by hand into `<work dir>/videos/raw` (see "Getting the clips" above) | Mixkit forbids scripted downloads |
-| Every clip carries the caption "Simulated scene: Mixkit stock footage, actors" | The Mixkit licence forbids a false or misleading depiction of the people in the clips: they are actors, and the demo raises "no hard hat" alerts on them (lead's audit of 11/14, #44) |
-| Faces are shown as they are: no face check, no blurring | The captain's decision of 11/14 (#44) |
+| Every clip carries the caption "Simulated scene: Mixkit stock footage, actors" | The Mixkit licence forbids a false or misleading depiction of the people in the clips: they are actors, and the demo raises "no hard hat" alerts on them (licence audit of 11/14, #44) |
+| Faces are shown as they are: no face check, no blurring | Decided on 11/14 (#44) |
 
 ### Credits for the demo footage
 
@@ -184,5 +183,5 @@ Hard-hat mode, eight stock clips, one per camera of laptop 1. Licence: Mixkit St
 | cam07 | Aisle | <https://mixkit.co/free-stock-video/young-worker-doing-inventory-4705/> |
 | cam08 | Dock | <https://mixkit.co/free-stock-video/courier-worker-preparing-boxes-on-a-loading-truck-31346/> |
 
-The licences above were copied from this page and from [LICENSES.md](LICENSES.md); the lead
-audited the Mixkit licence on 11/14.
+The licences above were copied from this page and from [LICENSES.md](LICENSES.md); the
+Mixkit licence was audited on 11/14.

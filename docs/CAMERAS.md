@@ -181,8 +181,8 @@ scaled to `--size` with the same overlay; `CAMSIM_WEBCAM_OPTS` adds FFmpeg input
 channel more (the demo: 12 videos, then the webcam as channel 13); a setting that would leave it out
 or open it on two channels, or `--mode copy`, is refused. Unplugged, its FFmpeg ends or stops
 sending; either way the channel restarts with back-off (no new frame for 10 s counts as stopped)
-and reopens the camera by name once it is back. The demo steps are in
-[DEMO_CHECKLIST.md](DEMO_CHECKLIST.md).
+and reopens the camera by name once it is back. The demo setup is in
+[DEMO_LAPTOPS.md](DEMO_LAPTOPS.md).
 
 Logs and the generated mediamtx config are in `<work dir>/fake_cameras/run-<control port>/`
 (`--run-dir` changes it). The config holds `--password` in plain text and is deleted when the

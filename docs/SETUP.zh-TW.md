@@ -144,7 +144,7 @@ hailortcli fw-control identify                  # 應該顯示 HAILO10H 和韌�
 
 把 HEF 放到 `@work/models`，再跑 `python -m sayguard serve --config configs/site.yaml --backend hailo`。這條指令只切換偵測器。產品和安全帽展示設定也會在晶片上跑 CLIP、Whisper 和 Qwen。晶片被占用或沒插時，儀表板會顯示原因。`python hailo/eval_chip.py helmet`（倉庫用 `site`）使用驗證集，結果寫到 `@work/results`。
 
-在自己的測試機跑 Stage II 負載測試前，先停止自己的 SayGuard 服務。在共用機上請依[晶片共用說明](UGEN300.zh-TW.md#共用晶片)排隊。使用前面準備的量測影片，並把自己錄的一句規則放在 `@work/measurement/rule.wav`。結果留在 `@work/results/load_test`。
+在自己的測試機跑 Stage II 負載測試前，先停止自己的 SayGuard 服務。使用前面準備的量測影片，並把自己錄的一句規則放在 `@work/measurement/rule.wav`。結果留在 `@work/results/load_test`。
 
 ```powershell
 python scripts/load_test.py --videos "@work/measurement/hardhat" --speech "@work/measurement/rule.wav"
