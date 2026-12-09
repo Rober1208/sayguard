@@ -2,9 +2,9 @@ English | [繁體中文](README.zh-TW.md)
 
 # SayGuard
 
-**Warehouses have cameras, but nobody can watch them all day. SayGuard lets the cameras you already own do the watching: a missing hard hat, someone in an area they should not be in, too many people in one zone — it rings within seconds.**
+**SayGuard uses a warehouse's existing cameras to spot missing hard hats, people entering restricted areas and zones over their headcount limit, and raises an alert within seconds.**
 
-Plug one ASUS UGen300 (about NT$6,390) into a laptop you already have, and it watches 16 cameras at once. No new PC, no GPU server, and no video sent to the cloud.
+No new computer and no GPU server: plug one ASUS UGen300 (about NT$6,390) into the laptop you already have, and it analyses 16 cameras at once. The video never leaves the site.
 
 **[Watch the 3-minute video](https://youtu.be/eridUM5wwdE)**
 
