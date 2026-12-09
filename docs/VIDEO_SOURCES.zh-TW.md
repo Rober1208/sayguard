@@ -2,7 +2,7 @@
 
 # 示範影片來源
 
-現場展示安全帽模式時，筆電 1 用 [A15 素材包](#展示素材包展示筆電-1) 的八段錄影（`cam01`～`cam08`）模擬八路攝影機。`scripts/convert_footage.py` 依 [`configs/demo_footage.yaml`](../configs/demo_footage.yaml) 轉檔。倉庫模式由筆電 2 播放本機錄影，各鏡頭都已校正並同步。兩種模式的影片都存放在 repo 外。
+安全帽模式用 [A15 素材包](#展示素材包) 的八段錄影（`cam01`～`cam08`）模擬八路攝影機。`scripts/convert_footage.py` 依 [`configs/demo_footage.yaml`](../configs/demo_footage.yaml) 轉檔。倉庫模式播放本機錄影，各鏡頭都已校正並同步。兩種模式的影片都存放在 repo 外。
 
 ## 自製安全帽模式的備用串流（十段 Mixkit 影片）
 
@@ -34,7 +34,7 @@
 
 ## 倉庫模式：NVIDIA PhysicalAI-SmartSpaces 場景
 
-倉庫模式使用 **NVIDIA PhysicalAI-SmartSpaces，MTMC_Tracking_2026**：一組合成倉庫場景，以時間同步、已校正、視野互相重疊的 1080p 30 fps 攝影機拍攝，附平面圖和標準答案，授權為 **CC BY 4.0**（[資料集說明頁](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces)）。出處標示："NVIDIA PhysicalAI-SmartSpaces (MTMC_Tracking_2026), CC BY 4.0"；修改內容：每 3 張影格保留 1 張（10 fps）、縮放到 1280 px、加上 SayGuard 的標示和人臉馬賽克。現場展示（[`configs/demo.yaml`](../configs/demo.yaml)）時，筆電 1 串流 `train/Warehouse_009` 的 12 支攝影機，筆電 2 從自己的硬碟播放 `train/Warehouse_010` 的第 0、5、10 支。`train/Warehouse_010` 是保留測試場景：只在兩台 demo 筆電上播，不拿來調任何參數（12/2 決定）。所有用到的 SmartSpaces 場景（包括偵測模型的訓練場景）見 [LICENSES.zh-TW.md](LICENSES.zh-TW.md)。
+倉庫模式使用 **NVIDIA PhysicalAI-SmartSpaces，MTMC_Tracking_2026**：一組合成倉庫場景，以時間同步、已校正、視野互相重疊的 1080p 30 fps 攝影機拍攝，附平面圖和標準答案，授權為 **CC BY 4.0**（[資料集說明頁](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces)）。出處標示："NVIDIA PhysicalAI-SmartSpaces (MTMC_Tracking_2026), CC BY 4.0"；修改內容：每 3 張影格保留 1 張（10 fps）、縮放到 1280 px、加上 SayGuard 的標示和人臉馬賽克。展示（[`configs/demo.yaml`](../configs/demo.yaml)）用 `train/Warehouse_009` 的 12 支攝影機，加上 `train/Warehouse_010` 的第 0、5、10 支。`train/Warehouse_010` 是保留測試場景：只在團隊的展示裡播，不拿來調任何參數（12/2 決定）。所有用到的 SmartSpaces 場景（包括偵測模型的訓練場景）見 [LICENSES.zh-TW.md](LICENSES.zh-TW.md)。
 
 ### 轉成串流的場景
 
@@ -77,23 +77,23 @@ python scripts/make_site_streams.py train/Warehouse_009     # 影格鎖定的 10
 
 準備評估場景也是同樣兩個指令，換成該場景的路徑即可，例如 `python scripts/fetch_smartspaces.py val/Warehouse_022` 和 `python scripts/make_site_streams.py val/Warehouse_022`。每個 `configs/eval/warehouse_0XX.yaml` 的檔頭都附上了這兩個指令；評估方式見 [SITE_MODE.zh-TW.md](SITE_MODE.zh-TW.md)。
 
-## 展示素材包（展示筆電 1）
+## 展示素材包
 
-現場展示時，展示筆電 1 的八路「攝影機」都播放錄影（安全帽模式）。素材包由 [`configs/demo_footage.yaml`](../configs/demo_footage.yaml) 描述：每路攝影機一筆，記錄來源頁面、授權和署名文字。倉庫模式不在素材包裡：筆電 2 直接播自己硬碟上的 Warehouse_009（[`configs/demo_warehouse.yaml`](../configs/demo_warehouse.yaml)）。影片本身不放在這個 repo；轉好的檔案存放在私人空間。
+安全帽模式的八路「攝影機」都播放錄影。素材包由 [`configs/demo_footage.yaml`](../configs/demo_footage.yaml) 描述：每路攝影機一筆，記錄來源頁面、授權和署名文字。倉庫模式不在素材包裡：它直接播硬碟上的 Warehouse_009（[`configs/demo_warehouse.yaml`](../configs/demo_warehouse.yaml)）。影片本身不放在這個 repo；轉好的檔案存放在私人空間。
 
 | 步驟 | 指令 | 做什麼 |
 |---|---|---|
 | 1 | `python scripts/convert_footage.py --list` | 列出所有影片、要轉的格式，以及來源檔案在這台電腦上有沒有 |
 | 2 | `python scripts/footage_check.py <影片或資料夾>` | 每支影片產生一張縮圖總表（每 10 秒抽一格，標上時間），並算出循環接縫比值 |
 | 3 | `python scripts/convert_footage.py` | 產生 `<work dir>/footage/demo/720p_h264/cam01.mp4` … `cam08.mp4`、H.265 版 `720p_h265/cam07.mp4` 和 `cam08.mp4`，並寫出 `convert_manifest.json`（記錄每個檔案用哪個編碼器做的） |
-| 4 | 把 `720p_h264/cam01.mp4` … `cam08.mp4` 複製到筆電 1 的 `<work dir>/videos/streams/`，筆電 2 的本機錄影也放一份 | 筆電 1 依檔名順序，把第 N 個檔案給第 N 路。這些檔案取代 `make_streams.py` 寫在那裡的檔案（同樣的影片、同樣的順序）：之後不要再跑它 |
+| 4 | 把 `720p_h264/cam01.mp4` … `cam08.mp4` 複製到跑模擬攝影機那台電腦的 `<work dir>/videos/streams/`，SayGuard 電腦的本機錄影也放一份 | 模擬攝影機依檔名順序，把第 N 個檔案給第 N 路。這些檔案取代 `make_streams.py` 寫在那裡的檔案（同樣的影片、同樣的順序）：之後不要再跑它 |
 
 檔案怎麼做出來：剪段的結尾會淡入接到開頭（`loop.crossfade_s`），播放器從頭重播時不會跳一下；剪段比 `loop.min_loop_s` 短就重複到夠長；影格率固定、每 2 秒一個關鍵格（封閉 GOP）、沒有 B 格、沒有聲音。編碼在顯示卡能用時走 NVENC，否則用 libx264 / libx265（`--encoder auto|nvenc|cpu`）。設定檔的 `caption`（"Simulated scene: Mixkit stock footage, actors"）會燒在每個檔案的右上角。設定檔的 `formats` 是每支影片都要轉的格式（720p H.264）；個別影片的 `extra_formats` 再加格式；`--formats` 會取代這兩者。
 
 | 規則 | 原因 |
 |---|---|
 | 每支影片都寫明來源頁面、授權、授權全文網址和署名文字 | 使用前先審過授權；下面的署名頁照抄這些內容 |
-| 素材包不放保留測試場景（W010、W013、W015、W018、W019、W022）；真要放，該支必須標 `use: demo-laptops-only` | 保留場景只能放在兩台展示筆電，而且不能拿來調參數；所以倉庫模式改播 Warehouse_009（#53） |
+| 素材包不放保留測試場景（W010、W013、W015、W018、W019、W022）；真要放，該支必須標 `use: demo-laptops-only` | 保留場景只能在團隊的展示裡播，而且不能拿來調參數；所以倉庫模式改播 Warehouse_009（#53） |
 | Mixkit 影片只拿來展示：不拿來校準、調門檻或量數字 | Mixkit 授權禁止拿來訓練或改進 AI（11/14 審授權，#44） |
 | 工地模式的影片手動下載到 `<work dir>/videos/raw`（見上面「取得影片」） | Mixkit 禁止用腳本下載 |
 | 每支影片都燒上 "Simulated scene: Mixkit stock footage, actors" | Mixkit 授權禁止對畫面裡的真人做不實或誤導的描述：他們是演員，而展示會對他們跳「沒戴安全帽」的警示（11/14 審授權，#44） |
@@ -101,7 +101,7 @@ python scripts/make_site_streams.py train/Warehouse_009     # 影格鎖定的 10
 
 ### 展示素材署名
 
-工地模式，八支素材影片，筆電 1 每路攝影機一支。授權：Mixkit Stock Video Free License（<https://mixkit.co/license/#videoFree>）。署名文字（照抄，不翻譯）：
+工地模式，八支素材影片，每路攝影機一支。授權：Mixkit Stock Video Free License（<https://mixkit.co/license/#videoFree>）。署名文字（照抄，不翻譯）：
 
 > Not required by the licence. Credit shown anyway: Video by Mixkit (https://mixkit.co), Mixkit Stock Video Free License
 

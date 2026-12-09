@@ -76,16 +76,16 @@ the setup with exit code 1 and the reason is in the `/LOG` file. Run it by hand:
 ## Does SayGuard work as a service? (C3, #54)
 
 `installer/test_service.ps1` answers it on a PC where SayGuard is installed. Run it in an administrator PowerShell with the UGen300
-plugged in and free (no other program using it) and one RTSP camera on the air (laptop 1's fake cameras)
+plugged in and free (no other program using it) and one RTSP camera on the air (simulated cameras will do, see [CAMERA_SIMULATOR.md](CAMERA_SIMULATOR.md))
 that SayGuard already has in its settings:
 `powershell -NoProfile -ExecutionPolicy Bypass -File installer\test_service.ps1 -Log C:\temp\c3.txt`.
 It registers the service if it is not there, starts it, and prints PASS, FAIL or SKIP for: the service answers; it is LocalSystem in
 Session 0; `detector_state.code` is `ok`; at least one camera is online; the events database in `%ProgramData%\SayGuard\state-product`
 has content. Then it stops the service and runs `hailortcli scan` to see that another program gets the chip, and removes the service
 if it registered it. A service that was already registered (the one the SayGuard installer registers) is left stopped, never removed:
-start it again with `Start-Service sayguard`. Do not add `-Remove` on a laptop that has the installed SayGuard: it deletes that service too.
+start it again with `Start-Service sayguard`. Do not add `-Remove` on a PC that has the installed SayGuard: it deletes that service too.
 If the service account cannot work, the answer is not "fix the script" but the fallback in #54: start SayGuard at sign-in with the
-task scheduler and set the demo laptop to sign in by itself. `-DryRun` only prints the plan.
+task scheduler and set the PC to sign in by itself. `-DryRun` only prints the plan.
 
 ## UGen300 driver and HailoRT
 

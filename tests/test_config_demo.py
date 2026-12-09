@@ -77,7 +77,7 @@ def test_hard_hat_mode_reads_laptop_1_with_a_local_copy_for_each_camera(work):
     cams = cfg["cameras"]
     assert [c["channel"] for c in cams] == [1, 2, 3, 4]          # channel 5 is left for the wizard example
     for n, c in enumerate(cams, start=1):
-        assert c["source"] == f"rtsp://192.0.2.1:8554/Streaming/Channels/{n}02"   # docs/DEMO_LAPTOPS.md
+        assert c["source"] == f"rtsp://192.0.2.1:8554/Streaming/Channels/{n}02"
         assert c["local_copy"] == f"@work/videos/streams/cam{n:02d}.mp4"           # laptop 1's Nth file
     assert all(c.get("has_local_copy") is True for c in dashboard_cameras(cfg))
     assert all("local_copy" not in c for c in dashboard_cameras(cfg))              # never the path
@@ -120,7 +120,7 @@ def test_the_demo_reads_laptop_1s_13_channels_then_three_files_of_its_own(work):
     assert [c["zone"] for c in cams] == ["warehouse"] * 12 + ["workshop"] + ["warehouse"] * 3
     for n, c in enumerate(cams[:13], start=1):
         assert c["channel"] == n
-        assert c["source"] == f"rtsp://192.0.2.1:8554/Streaming/Channels/{n}02"   # docs/DEMO_LAPTOPS.md
+        assert c["source"] == f"rtsp://192.0.2.1:8554/Streaming/Channels/{n}02"
     raw = _raw("demo.yaml")["cameras"]
     assert [c["source"] for c in raw[13:]] == [f"@work/videos/site/Warehouse_010/Camera_{n:04d}.mp4" for n in (0, 5, 10)]
     assert all("channel" not in c and "ip" not in c for c in raw[13:])           # files, not laptop 1

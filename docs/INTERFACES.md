@@ -6,7 +6,7 @@ The three work packages each build their own part of SayGuard:
 
 - **A**: the chip and the models.
 - **B**: cameras and the dashboard.
-- **C**: the installer, the Windows service and the two demo laptops.
+- **C**: the installer and the Windows service.
 
 This page is what they promise each other. Code follows this page.
 
@@ -110,7 +110,7 @@ This table replaces an earlier draft WinSW file.
 | 8000 | SayGuard: dashboard and API | 127.0.0.1, or every interface when LAN access is on (section 5) |
 | 11434 | hailo-ollama or Ollama, only if D4 runs the language model as a separate server | **127.0.0.1 only.** By default hailo-ollama listens on port 8000 on every interface, which clashes with SayGuard and exposes it. Start it with `OLLAMA_HOST=127.0.0.1:11434` (A8, C7). |
 | 8001 | A second SayGuard on the same development PC, for the multi-host demo (B14) | 127.0.0.1 only (see below) |
-| 8554 | Laptop 1's simulated cameras (RTSP, the mediamtx default; B2, C16) | Laptop 1's LAN address |
+| 8554 | The simulated cameras (RTSP, the mediamtx default; B2, C16) | The LAN address of the PC that runs them |
 
 **The second instance on port 8001 (B14)** is for a development PC that has the PC backends (PyTorch) installed. The installed product carries no PyTorch.
 
@@ -131,7 +131,7 @@ The installer adds one inbound rule:
 This rule depends on two things:
 
 - **The service SID type** (above). Windows applies a service-scoped rule only to a service whose SID type is `unrestricted` or `restricted`.
-- **The Python child process.** C5 checks on laptop 2 that the rule also covers the Python process the service wrapper starts. If it does not, C5 chooses another way and updates this page.
+- **The Python child process.** C5 checks on the SayGuard PC that the rule also covers the Python process the service wrapper starts. If it does not, C5 chooses another way and updates this page.
 
 Further rules:
 
@@ -633,10 +633,10 @@ Changing the cameras or the zone names rebuilds the pipeline while the server ke
 
 ### The local copy (B16, #53)
 
-It is for the cable between the demo laptops, or a camera network that fails.
+It is for a camera network that fails.
 
 - `POST /api/cameras/local-copy` (no body) is the owner's one click. Every camera that has a `local_copy` and whose network stream delivers nothing plays that file instead. A camera whose stream still delivers is left alone.
-- The stream's own reader keeps reconnecting. Its first frame back ends the local copy, so the camera returns to its stream by itself when the cable is back.
+- The stream's own reader keeps reconnecting. Its first frame back ends the local copy, so the camera returns to its stream by itself when the network is back.
 - The outage stays recorded: the camera is offline as long as its stream is (section 10). Only the pictures come from the file.
 - The answer holds camera ids only, never a path: `{"local": [...], "delivering": [...], "missing": [...]}`.
   - `local`: playing the copy after the call;

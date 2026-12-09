@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Set up demo laptop 2 (the one with the UGen300): the steps of docs/DEMO_LAPTOPS.md, section "Laptop 2" (C10, issue #52).
+  Set up demo laptop 2 (the one with the UGen300) (C10, issue #52).
 
 .DESCRIPTION
   Run in an administrator PowerShell on laptop 2, with the team's USB stick plugged in:

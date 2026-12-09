@@ -1,4 +1,4 @@
-# 12/19 demo (B16, #53; the captain's single setting of 12/2), on demo laptop 2 with the UGen300 (docs/DEMO_LAPTOPS.md).
+# 12/19 demo (B16, #53; the captain's single setting of 12/2), on demo laptop 2 with the UGen300.
 # It replaces the two modes (demo_helmet.yaml, demo_warehouse.yaml, kept but no longer used
 # in the demo): no mode to switch, no floor plan.  Everything runs on this PC with no internet and no PyTorch: the
 # models are demo_helmet.yaml's (detector, check and language model on the chip), except speech: SenseVoice-Small with

@@ -4,8 +4,8 @@
 
 .DESCRIPTION
   Run it as an administrator on a PC where SayGuard is installed (the installer, or a folder with the same layout),
-  with the UGen300 plugged in and not in use by another program, and at least one RTSP camera on the air (laptop 1's
-  fake cameras, docs/DEMO_LAPTOPS.md) that SayGuard already has in its settings.
+  with the UGen300 plugged in and not in use by another program, and at least one RTSP camera on the air (the simulated
+  cameras of docs/CAMERA_SIMULATOR.md will do) that SayGuard already has in its settings.
 
     powershell -NoProfile -ExecutionPolicy Bypass -File installer\test_service.ps1 [-AppDir <folder>] [-Log <file>]
 

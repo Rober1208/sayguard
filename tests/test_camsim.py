@@ -385,7 +385,7 @@ def test_no_ip_address_but_loopback_and_the_documentation_ranges_is_in_the_lapto
     import ipaddress
     root = Path(__file__).resolve().parent.parent
     nets = [ipaddress.ip_network(n) for n in ("127.0.0.0/8", "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "0.0.0.0/32")]
-    files = [root / "docs" / "DEMO_LAPTOPS.md", root / "tests" / "test_camsim.py", *sorted(p for p in (root / "tools" / "camsim").glob("*") if p.is_file())]
+    files = [root / "tests" / "test_camsim.py", *sorted(p for p in (root / "tools" / "camsim").glob("*") if p.is_file())]
     for f in files:
         for m in re.finditer(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?![\d.])", f.read_text(encoding="utf-8", errors="replace")):
             try:

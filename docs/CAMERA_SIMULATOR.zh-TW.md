@@ -99,7 +99,7 @@ python scripts/fake_cameras.py --shutdown                             # 或在�
 
 輸入：沒給 `--input` 時，各路輪流播工作目錄裡的錄影（`videos/streams/cam*.mp4`，沒有就用 `videos/site/*/Camera_*.mp4`，見 [VIDEO_SOURCES.zh-TW.md](VIDEO_SOURCES.zh-TW.md)），循環播放並縮放成 `--size`；都沒有時改用合成測試圖（FFmpeg `testsrc2`，每路色調不同），所以乾淨的電腦也跑得起來。`testsrc2` 會在左上角畫一個自己的小計時器，有一部分被名稱框蓋住；展示時請用錄影，讓疊字的時鐘是畫面上唯一的時鐘。
 
-webcam（Windows，#138）：`--input webcam` 會送出環境變數 `CAMSIM_WEBCAM` 指定的 DirectShow 攝影機，名稱照 `ffmpeg -hide_banner -list_devices true -f dshow -i dummy` 印出來的寫（也可以直接給 `--input dshow:video=名稱`）。它是即時讀取、不循環，一樣縮放成 `--size`、加同樣的疊字；`CAMSIM_WEBCAM_OPTS` 可以加 FFmpeg 的輸入選項，例如 `-video_size 1280x720`。第 N 路拿第 N 個輸入，所以要放在影片檔後面，並多給一路（展示：12 支影片，webcam 是第 13 路）；會讓它沒被用到、或被兩路同時打開的設定，以及 `--mode copy`，都會被拒絕。拔掉時，它的 FFmpeg 會結束或停止送畫面；不管哪一種，這一路都會退避重開（10 秒沒有新畫面就當成停了），插回後用名稱重新打開。展示的設定在 [DEMO_LAPTOPS.md](DEMO_LAPTOPS.md)。
+webcam（Windows，#138）：`--input webcam` 會送出環境變數 `CAMSIM_WEBCAM` 指定的 DirectShow 攝影機，名稱照 `ffmpeg -hide_banner -list_devices true -f dshow -i dummy` 印出來的寫（也可以直接給 `--input dshow:video=名稱`）。它是即時讀取、不循環，一樣縮放成 `--size`、加同樣的疊字；`CAMSIM_WEBCAM_OPTS` 可以加 FFmpeg 的輸入選項，例如 `-video_size 1280x720`。第 N 路拿第 N 個輸入，所以要放在影片檔後面，並多給一路（例如 12 支影片時，webcam 是第 13 路）；會讓它沒被用到、或被兩路同時打開的設定，以及 `--mode copy`，都會被拒絕。拔掉時，它的 FFmpeg 會結束或停止送畫面；不管哪一種，這一路都會退避重開（10 秒沒有新畫面就當成停了），插回後用名稱重新打開。
 
 日誌和產生的 mediamtx 設定檔在 `<工作目錄>/fake_cameras/run-<控制埠>/`（用 `--run-dir` 改）。設定檔裡的 `--password` 是明文，腳本結束時會刪掉；腳本被強制結束時會留下來。其他選項：`--no-main`（第 3 節）、`--loop-seconds`（第 5 節）。
 

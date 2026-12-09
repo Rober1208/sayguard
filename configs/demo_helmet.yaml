@@ -1,4 +1,4 @@
-# 12/19 demo, hard-hat mode (B16, #53), on demo laptop 2 with the UGen300 (docs/DEMO_LAPTOPS.md).
+# 12/19 demo, hard-hat mode (B16, #53), on demo laptop 2 with the UGen300.
 # Everything runs on this PC with no internet and no PyTorch: the models are the same as
 # configs/product.yaml's (detector, check, language model and speech on the chip).  c1's
 # `tools/demo/provision_laptop2.ps1 -Step Mode -Mode helmet` (C10, #52) points the SayGuard service at this file, so
