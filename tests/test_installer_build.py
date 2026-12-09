@@ -37,7 +37,7 @@ def test_installer_scripts_are_ascii(name):
 def test_downloads_are_pinned_with_a_sha256_and_a_dated_ffmpeg_release():
     assert re.search(r"\$PythonSha\s*=\s*'[0-9A-F]{64}'", BUILD) and re.search(r"\$FfmpegSha\s*=\s*'[0-9A-F]{64}'", BUILD)
     assert "python-3.12" in BUILD and "-embed-amd64.zip" in BUILD       # Python 3.12 embeddable (HailoRT's wheel is cp312)
-    # CAMERAS.md section 10: an LGPL build from a dated release, never "latest" (which floats)
+    # CAMERAS.md section 9: an LGPL build from a dated release, never "latest" (which floats)
     assert "win64-lgpl" in BUILD and re.search(r"autobuild-\d{4}-\d\d-\d\d-\d\d-\d\d", BUILD) and "gpl-8.1" not in BUILD.replace("lgpl", "")
     assert "latest" not in re.search(r"\$FfmpegUrl\s*=.*", BUILD).group(0)
     assert "Get-FileHash" in BUILD and "was not used" in BUILD
