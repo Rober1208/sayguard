@@ -1,6 +1,12 @@
 [English](README.md) | 繁體中文
 
-# SayGuard
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/sayguard_logo_light.svg">
+    <img src="docs/img/sayguard_logo_dark.svg" alt="SayGuard logo" height="56" align="absmiddle">
+  </picture>
+  SayGuard
+</h1>
 
 **SayGuard 是一套搭配 ASUS UGen300 USB的即時、輕量工安系統。一個專為中小型倉庫設計的快速導入解決方案。**
 
