@@ -35,8 +35,7 @@ HailoRT 5.3.2.
    ```
 
 Right after installing, the Hailo USB service loads the device: it changes from `UGen300 USB Loader` to
-`UGen300 USB AI Accelerator`, and `hailortcli` can answer `LIBUSB_ERROR_ACCESS` until that finishes. We have not
-yet tested replugging or rebooting.
+`UGen300 USB AI Accelerator`, and `hailortcli` can answer `LIBUSB_ERROR_ACCESS` until that finishes.
 
 WSL cannot see the board unless the USB device is forwarded to it, so run on Windows. Compiling HEFs is the
 exception: Hailo's compiler is Linux only.
