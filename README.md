@@ -21,7 +21,7 @@ You don't need all of it. Find your role.
 | You are | You want to know | Start with |
 |---|---|---|
 | Owner or plant manager | Is it for me, and what does it cost? | [Who it is for](#is-it-for-you) → [What it costs](#what-it-costs) |
-| Site supervisor or safety officer | How to use it every day | [What you get](#what-you-get) → [Day to day](#day-to-day) |
+| Site supervisor or safety officer | How to use it every day | [What you get](#what-you-get) → [The dashboard](#the-dashboard-block-by-block) → [Day to day](#day-to-day) |
 | Whoever installs it | How to set it up | [Set up in three steps](#set-up-in-three-steps) |
 | Judge or engineer | How the hardware and software fit | [Who does what](#who-does-what-ugen300-and-laptop) |
 
@@ -101,6 +101,37 @@ A rule is already on after installation: "Hard hat required on site" (except in 
 The model files for the second look, speech and the language model are not in the installer (again, their licences), so they go into the models folder separately. Without them, detection and alerts still work; spoken rules fall back to a built-in simple parser. The status page says which file is missing and where it goes.
 
 Details: [Installation](docs/INSTALL.md) · [Cameras](docs/CAMERAS.md)
+
+## The dashboard, block by block
+
+![The seven blocks of the dashboard](docs/img/stage2_dashboard_guide_en.jpg)
+
+1. **Header toolbar:** the system and site name on the left; on the right, in order:
+   - **Setup Wizard:** the PIN, cameras, safety mode, rules and alarm sound. You set them here the first time and can run it again later.
+   - **Status Check:** the system's state in plain words, and what to do when something is wrong.
+   - **Integrations:** send alerts to your own systems (webhooks), choosing which zones each output receives.
+   - **Sound Alert:** turns the PC's alarm sound on or off.
+   - **PIN Lock:** locks the settings with the PIN; changing rules or cameras needs a login.
+   - **EN / 中文:** switches the interface language. The clock is on the far right.
+2. **Summary cards:**
+   - **Cameras online:** how many cameras have a picture, for example 16/16.
+   - **Active rules:** how many rules are on, out of how many.
+   - **Alerts confirmed · 24 h:** alerts in the last 24 hours; the small line shows how many were raised in total.
+   - **False alarms filtered by double-check:** alarms the second look rejected in the last 24 hours; the small line shows how many still wait for it.
+   - **Local LLM:** whether the language model is connected. When it is not, spoken rules use the built-in rule extractor.
+3. **Live cameras:** one tile per camera, analysed at 10 frames per second. Under each tile: the camera name, its zone, how many people are in view now, and how many of them have no hard hat (red when anyone does). Click a tile to enlarge it and see the rules on that camera and its recent alerts. **Manage** edits or removes cameras; **Add camera** adds one.
+4. **Say a rule:** hold the yellow microphone and say a rule (English or Mandarin), or type it and press **Check**. Click a line under **Try an example** and it is turned into a rule card straight away. "SenseVoice → LLM → checker" names the three steps a sentence goes through: speech to text, the language model writing a rule card, and code checking it. Nothing changes until you press **Enable rule** on the card.
+5. **Active rules:** one card per rule, with its name, severity (high, medium, low), where and when it applies and how many seconds before it rings. The switch pauses or resumes it; the bin deletes it. **Sensitivity** has three settings:
+   - **Low:** waits twice as long and counts only the detections the model is surer of, for fewer false alarms.
+   - **Medium:** the rule as written.
+   - **High:** waits half as long, for faster alerts.
+6. **Live alerts:** newest first. Each card has the event snapshot (faces pixelated), the severity, what happened, the camera and zone, the time and the second-look result:
+   - **Confirmed by double-check:** the UGen300 looked again and confirmed the missing hard hat.
+   - **False alarm filtered:** the second look judged it a false alarm; it is not counted as a violation.
+   - **Not checked:** only hard-hat alerts get the second look; alerts from other rules show this.
+
+   Click a card for the large picture and all the details.
+7. **Status bar:** whether the detector, open-vocabulary detection, alert double-check and speech (ASR) are each running, and which model each uses; a green dot means all is well. **Daily safety report** on the right builds today's report in one click.
 
 ## Day to day
 
