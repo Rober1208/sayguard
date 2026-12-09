@@ -1625,7 +1625,7 @@ class Supervisor:
             except OSError:
                 if final:
                     time.sleep(0.1)
-        if final:            # gave up: readers judge by updated_unix (docs/CAMERAS.md section 7)
+        if final:            # gave up: readers judge by updated_unix (docs/CAMERAS.md section 6)
             try:
                 tmp.unlink(missing_ok=True)
             except OSError:

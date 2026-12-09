@@ -6,7 +6,7 @@ Two scripts for working without real cameras or an NVR:
 
 - `scripts/fake_cameras.py` serves RTSP streams under the URLs of common camera brands, so
   SayGuard's camera dialog connects to them with its brand presets. It is the development and
-  test bench, and in the final it runs on demo laptop 1, which streams to laptop 2.
+  test bench.
 - `scripts/check_codecs.py` checks the FFmpeg inside OpenCV (the one SayGuard decodes with):
   licence, H.264/H.265 decoding, RTSP transport, and the CPU cost of reading many H.265 streams.
 
@@ -24,7 +24,7 @@ The work dir is `SAYGUARD_WORK` (default `D:/ugen-work`, see [SETUP.md](SETUP.md
 look for each tool in this order: `--ffmpeg` / `--mediamtx`, then the variables
 `SAYGUARD_FFMPEG` / `SAYGUARD_MEDIAMTX`, then `PATH`, then the work dir's `tools/` folder.
 `PATH` comes first: on a PC where an FFmpeg without libx264/libx265 is on `PATH` (for example
-the LGPL build an installed SayGuard uses, section 10), the bench refuses to start and says
+the LGPL build an installed SayGuard uses, section 9), the bench refuses to start and says
 so; point it at the bench build with `--ffmpeg` or `SAYGUARD_FFMPEG`.
 The mediamtx zip holds `mediamtx.exe` at its top; the FFmpeg zip unpacks into a folder named
 after the build (e.g. `ffmpeg-n8.1-latest-win64-gpl-8.1/bin/ffmpeg.exe`): rename that folder to
@@ -35,8 +35,8 @@ streams and is never shipped. The two scripts need only Python with
 `requirements.txt` includes them.
 
 The first time mediamtx (or, for the brands served through the proxy, Python) listens on the
-network, Windows Firewall asks whether to allow it. When another PC (laptop 2) must connect,
-allow it on the type of network laptop 2 comes through (Windows counts a network it cannot
+network, Windows Firewall asks whether to allow it. When another PC must connect,
+allow it on the type of network that PC comes through (Windows counts a network it cannot
 identify, such as a direct cable, as public); local use works either way. If the question was
 cancelled, or the program was allowed on private networks only, Windows may have saved rules
 that block it (in the second case on public networks) and does not ask again: find them under
@@ -76,8 +76,7 @@ the port or run with `--port 554`), then the user, the password and the channel.
 channels at once, press “List NVR channels” instead of choosing a channel (B9, #36): it checks the
 user and password once, shows a picture of each channel, and adds the ticked ones together. Any RTSP player
 such as VLC opens the printed URL directly. Without `--user`/`--password` anyone may read the
-streams. The printed address is the first of this PC's addresses; for two laptops on a cable,
-section 5 says which address to enter.
+streams. The printed address is the first of this PC's addresses.
 
 `check_codecs.py --grab` reads every sending channel of the running instance through
 `sayguard.sources.VideoSource` and saves `<camera>_<codec>.png` plus `grid.png` (all cameras in
@@ -127,7 +126,7 @@ Other behaviour to know:
   accepts only letters, digits and `! $ ( ) * + . ; < = > [ ] ^ _ - { } @ # &` in a user name or
   password (no comma, no space); the script refuses others.
 - `--auth digest` (MD5) or `--auth digest-sha256` logs readers in with RTSP Digest, as Hikvision
-  and Dahua cameras do by default (section 12). The proxy checks the login itself, so every brand
+  and Dahua cameras do by default (section 11). The proxy checks the login itself, so every brand
   but XMEye (whose login is in its path) then goes through the proxy, and the user name and
   password may hold any character but control characters (line breaks, tabs). Each RTSP
   connection gets its own nonce, as on cameras that run live555: an answer counts only on the
@@ -140,7 +139,7 @@ Other behaviour to know:
   nothing until then; its H.265 decoder shows the grey frames. SayGuard's camera dialog
   (`/api/cameras/test`) skips frames that are mostly this grey fill and shows the first whole
   one; it reads on for about 5 s (one more read timeout if the stream stalls) before it shows the least
-  grey one (section 5).
+  grey one.
 
 ## 4. Options
 
@@ -159,7 +158,7 @@ Other behaviour to know:
 | `--bitrate` | from codec and size | kbit/s per stream |
 | `--input` | see below | video file, folder, glob, `testsrc` or `webcam`; repeat for more |
 | `--names` | none | labels shown after `camN`, comma-separated |
-| `--mode` | `live` | `live` or `copy` (section 6) |
+| `--mode` | `live` | `live` or `copy` (section 5) |
 | `--font`, `--font-scale` | Arial on Windows, 1.0 | overlay font; 1.0 = a tenth of the frame height |
 | `--encoder-h264`, `--encoder-h265` | `libx264`, `libx265` | another FFmpeg encoder |
 | `--control-port` | 9980 | 127.0.0.1 port of the control and status API |
@@ -187,7 +186,7 @@ and reopens the camera by name once it is back. The demo setup is in
 Logs and the generated mediamtx config are in `<work dir>/fake_cameras/run-<control port>/`
 (`--run-dir` changes it). The config holds `--password` in plain text and is deleted when the
 script ends; a script that is killed leaves it. Also: `--no-main` (section 3), `--loop-seconds`
-(section 6).
+(section 5).
 
 A number out of range stops the script at once with a message that names the option and its
 range: ports 1 to 65535 (for the per-port brands, the last channel's port too), `--rtp-port` an
@@ -203,55 +202,7 @@ Python installation directory and the one in a venv created by `python -m venv` 
 In a venv created by `uv`, `pythonw.exe` is a console program in some uv versions and opens a
 black console window: point the shortcut at a GUI one.
 
-## 5. The two-laptop demo
-
-Laptop 1 runs the fake cameras; laptop 2 runs SayGuard and adds them in the camera dialog.
-
-```powershell
-python scripts/fake_cameras.py --channels 8 --codec h265 --names "Gate,Office,Pit,Scaffold,Frame,Welding,Aisle,Dock" --user admin --password demo-pass
-```
-
-- **Overlay.** Every channel burns in its name (`camN` and the label, top left), the wall clock
-  of laptop 1 to a tenth of a second (bottom left) and the frame number (bottom right), with
-  text a tenth of the frame height tall on a dark box. The clock is the time the frame was
-  encoded, so laptop 2 shows that clock in its picture; with both clocks in sync the
-  difference is the end-to-end delay. Chinese labels need a font that has them, e.g.
-  `--font C:/Windows/Fonts/msjh.ttc`.
-- **Unplugging a camera.** `--stop cam3` ends that channel's publisher: readers of cam3 lose the
-  stream at once, and new connections get "404 Not Found", like an NVR channel that went
-  offline. `--start cam3` brings it back; its frame number starts again at 0. A cable pulled from
-  a real camera would instead leave the reader waiting until its read timeout; that case is not
-  simulated. `--stop all` / `--start all` act on every channel. When SayGuard gets no frame from a
-  channel for `streams.offline_after_s` (10 s by default), it records one `system_camera_offline`
-  event, and one `system_camera_online` about 3 s after frames come back, if they keep coming; a shorter gap records nothing. The
-  gap is longer than the stop: after `--start` the channel needs a moment to publish again, and
-  SayGuard's reader needs a few seconds to reconnect (it retries every second for the first 10 s,
-  then backs off; those 10 s stay 10 s when `offline_after_s` is set higher). These are system
-  events, not alerts (docs/INTERFACES.md section 10). After you change the cameras in SayGuard
-  (the pipeline is rebuilt), the `offline_after_s` count starts again from the rebuild, so an
-  outage that begins around then is recorded later.
-- **Thumbnail in the camera dialog.** Since B6 (#33), an H.265 channel added in SayGuard's
-  camera dialog shows a whole picture: the test waits past the grey frames (section 3). While
-  face blurring is on (the default), the thumbnail is pixelated as a whole.
-- **Load.** In live mode laptop 1 encodes every channel itself. If it cannot keep up, use fewer
-  channels, a smaller `--size`, or `--mode copy` (no live clock).
-- **Checking the network path.** Check from laptop 2: open
-  `rtsp://admin:demo-pass@<laptop 1>:8554/Streaming/Channels/102` in VLC, or run
-  `python scripts/check_codecs.py --grab --url <that URL>` there (one `--url` per channel); then
-  `python scripts/fake_cameras.py --status` on laptop 1 shows the readers. The same check on
-  laptop 1 through its own LAN address shows only that it listens on the network: that traffic
-  never leaves the PC, so it passes neither the firewall nor the cable. The first time
-  `fake_cameras.py` runs on laptop 1 without `--listen 127.0.0.1`, the firewall asks the
-  question of section 1.
-- **A direct cable.** Without a DHCP server both laptops take 169.254.x.x addresses, which the
-  script does not list as this PC's addresses, and Windows treats the link as a public network.
-  Give both cable adapters fixed addresses in one subnet, and allow mediamtx (and Python, for the
-  brands through the proxy) on the network type Windows gives the link. Enter laptop 1's fixed cable
-  address on laptop 2; it is listed in the "this PC:" line at startup. The printed stream URLs,
-  `--status`, and the status file use the first address on that line, which may be Wi-Fi or a VPN.
-  Turning off Wi-Fi and VPN on laptop 1 during the demo is the safest.
-
-## 6. Low-overhead mode for measurements
+## 5. Low-overhead mode for measurements
 
 Encoding on the PC that also decodes would distort a decode-load measurement. `--mode copy`
 encodes each channel's loop once (`--loop-seconds`, default 20; cached in
@@ -259,7 +210,7 @@ encodes each channel's loop once (`--loop-seconds`, default 20; cached in
 almost no CPU. The overlay then shows the name, the frame number within the loop and
 "pre-encoded loop" instead of a clock. `check_codecs.py --streams` uses this mode.
 
-## 7. Control and status
+## 6. Control and status
 
 The API listens on `127.0.0.1` only (`--control-port`, default 9980) and answers only requests
 addressed to `127.0.0.1`, `localhost` or `[::1]`, so a web page cannot reach it by pointing its
@@ -329,7 +280,7 @@ as not running.
 | `last_error` | last FFmpeg failure, or null |
 | `pid` | FFmpeg process id, or null |
 
-## 8. check_codecs.py
+## 7. check_codecs.py
 
 | Command | What it does |
 |---|---|
@@ -387,7 +338,7 @@ that does not exist or cannot run is an error (exit code 2).
 A number out of range is an option error (exit code 2) that names the option. The times
 `--seconds`, `--warmup`, `--settle` and `--timeout` are at most 86400 s (one day).
 
-## 9. Findings
+## 8. Findings
 
 Checked on the development PC (Windows 11, opencv-python-headless 5.0.0.93, mediamtx v1.21.3).
 The licence result is for that headless wheel; the `opencv-python` wheel of `requirements.txt`
@@ -426,9 +377,9 @@ above the `--streams` table and its `--json` file name the input.
   frame several seconds after the first one.
 - **Decode load.** The CPU and dropped-frame figures for 4, 8, 12 and 16 H.265 sub-streams are
   not kept here: they depend on the PC, and measured numbers stay out of the docs. Run the
-  command of section 8 on the PC in question; it prints the PC's specs with the table.
+  command of section 7 on the PC in question; it prints the PC's specs with the table.
 
-## 10. For the installer
+## 9. For the installer
 
 SayGuard needs an `ffmpeg.exe` of its own: `sayguard/asr.py` decodes the browser's audio with it.
 `asr.py` runs plain `ffmpeg`, so the installer must put the LGPL build on the `PATH` of the
@@ -443,19 +394,19 @@ build files instead of relying on that page. LGPL builds lack the x264 and x265 
 they decode H.264, H.265 and the browser audio formats (WebM/Opus, Ogg, MP4/AAC, WAV) with
 FFmpeg's own decoders. Video decoding needs no separate FFmpeg: it uses the LGPL FFmpeg inside opencv-python.
 
-## 11. Known limits
+## 10. Known limits
 
 - Main and sub-stream are the same picture.
 - Brands through the proxy are TCP only, and so is every brand with `--auth digest`. The Digest login
   offers no `qop` and never says `stale`, and once a request of a connection has logged in, the
-  connection's later requests are not checked again; real cameras may differ there (section 12).
+  connection's later requests are not checked again; real cameras may differ there (section 11).
 - The proxy takes at most 512 connections at once. The per-address limit counts only connections
   that have not sent a request yet (at most 16 from one address); a connection that has sent one,
   an OPTIONS is enough, no longer counts against it. Every request must be complete within 10 s
   of its start (the first one within 10 s of connecting); between requests there is no limit,
   since a playing reader may stay quiet. A reader that takes no data for 30 s is dropped. So a
   single host on the network that opens connections and sends one request on each can take all
-  512 places: run the demo on a network of its own (the two laptops on one cable).
+  512 places: run the demo on a network of its own.
 - `--stop` ends the stream at once; a cable that silently stops delivering is not simulated.
 - Video only, no audio track.
 - If mediamtx exits, the script stops every channel and ends (exit code 2, with mediamtx's log);
@@ -465,7 +416,7 @@ FFmpeg's own decoders. Video decoding needs no separate FFmpeg: it uses the LGPL
 - Tested with mediamtx v1.21.3. Another version may reject the generated config; its error is
   shown at start (the log is in the run folder).
 
-## 12. Brand compatibility
+## 11. Brand compatibility
 
 SayGuard's camera dialog (`sayguard/cctv.py`) has a preset per brand. The Hikvision and Dahua
 presets were checked against the vendors' own documents and tested with these fake cameras.
@@ -519,7 +470,7 @@ python scripts/fake_cameras.py --brand dahua --auth digest --user admin --passwo
 - With `--auth digest-sha256`, SayGuard's own check logs in but FFmpeg is refused (401), so the
   dialog says no picture came; hence "keep MD5" in the table.
 
-## 13. ONVIF discovery (B15)
+## 12. ONVIF discovery (B15)
 
 The camera dialog's "Find ONVIF cameras" sends one WS-Discovery Probe on the LAN and lists the
 devices that answer, each with its likely brand; "Use" fills in that brand's preset with the

@@ -1,6 +1,6 @@
 """B11 (#38): the Hikvision and Dahua presets against the fake cameras, logging in the way those cameras do by default.
 
-Both vendors' documents (docs/CAMERAS.md section 12) make RTSP Digest the default login; Hikvision offers SHA-256 as
+Both vendors' documents (docs/CAMERAS.md section 11) make RTSP Digest the default login; Hikvision offers SHA-256 as
 well as MD5.  `fake_cameras.py --auth digest | digest-sha256` has its proxy check the Digest login itself:
 - the unit tests drive that proxy with SayGuard's own connection check (sayguard.cctv.check_access) in front of a
   small RTSP server on 127.0.0.1, so the challenge, the answer and what reaches mediamtx are real bytes;
@@ -287,7 +287,7 @@ def test_dialog_and_nvr_listing_log_in_with_digest_and_vendor_passwords(tmp_path
 def test_sha256_digest_passes_the_check_but_not_opencvs_ffmpeg(tmp_path):
     """Hikvision offers SHA-256 Digest (its hardening guide recommends it; MD5 is the default).  SayGuard's own
     check answers it, but the FFmpeg inside OpenCV does not (it is refused 401), so the dialog says the camera sent
-    no picture.  docs/CAMERAS.md section 12 tells the owner to keep MD5."""
+    no picture.  docs/CAMERAS.md section 11 tells the owner to keep MD5."""
     with digest_cameras(tmp_path, "hikvision", HIK_PW, auth="digest-sha256", codecs="h264") as (port, _):
         url = build_rtsp_url("hikvision", f"127.0.0.1:{port}", 554, "admin", HIK_PW)
         assert check_access(url) == ("ok", 200)
