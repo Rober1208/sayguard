@@ -1,6 +1,12 @@
 English | [繁體中文](README.zh-TW.md)
 
-# SayGuard
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/sayguard_logo_light.svg">
+    <img src="docs/img/sayguard_logo_dark.svg" alt="SayGuard logo" height="56" align="absmiddle">
+  </picture>
+  SayGuard
+</h1>
 
 **SayGuard is a real-time, lightweight workplace-safety system that works with the ASUS UGen300 USB. A quick-to-deploy solution built for small and mid-sized warehouses.**
 
