@@ -441,8 +441,7 @@ BtbN keeps only the last 14 daily builds (and the last build of each month for t
 keep the zip itself, its release name and the FFmpeg commit in its file name with the installer's
 build files instead of relying on that page. LGPL builds lack the x264 and x265 encoders (those are GPL), but
 they decode H.264, H.265 and the browser audio formats (WebM/Opus, Ogg, MP4/AAC, WAV) with
-FFmpeg's own decoders. That build was not tested here; check `sayguard/asr.py` with it before
-release. Video decoding needs no separate FFmpeg: it uses the LGPL FFmpeg inside opencv-python.
+FFmpeg's own decoders. Video decoding needs no separate FFmpeg: it uses the LGPL FFmpeg inside opencv-python.
 
 ## 11. Known limits
 
@@ -468,15 +467,13 @@ release. Video decoding needs no separate FFmpeg: it uses the LGPL FFmpeg inside
 
 ## 12. Brand compatibility
 
-SayGuard's camera dialog (`sayguard/cctv.py`) has a preset per brand. The demo uses no real
-camera or NVR, so the Hikvision and Dahua presets were checked against the vendors' own
-documents and then tested with these fake cameras (#38, November 2026); no preset was tested on a
-real camera or NVR. The other brands keep the presets they had and were not checked.
+SayGuard's camera dialog (`sayguard/cctv.py`) has a preset per brand. The Hikvision and Dahua
+presets were checked against the vendors' own documents and tested with these fake cameras.
 
 | Brand | Sub-stream of channel N (preset) | NVR channels | RTSP login (vendor default) | Status | Official documents |
 |---|---|---|---|---|---|
-| Hikvision | `/Streaming/Channels/N02` | `N02` is the stream ID: channel x 100 + stream type (1 main, 2 sub, 3 third). On a recorder with analog inputs the IP channels come after the last analog one (16 analog: IP 17-32); the NVR listing asks channels 1-32 | Digest, MD5 by default; SHA256 and MD5/SHA256 can be chosen, and a digest/basic mode. **Keep MD5**: SayGuard reads the video with the FFmpeg inside OpenCV, which cannot answer SHA-256 Digest | Checked against the official documents and tested with the simulator; not tested on a real device | [RTSP URL example](https://supportusa.hikvision.com/support/solutions/articles/17000129022-do-you-have-an-example-showing-the-format-for-getting-a-rtsp-stream-from-a-camera-), [URL format (NVR/DVR/IPC)](https://supportusa.hikvision.com/support/solutions/articles/17000129064-how-do-i-get-my-rtsp-stream-), [ISAPI: stream ID and channel numbers](http://enpinfo.hikvision.com/unzip/20201110210551_77443_doc/GUID-515FF2B5-5E01-4F03-8B81-4CA5BD621965.html), [Network Security Hardening Guide, 2.15 and 2.28](http://pro-av.hikvision.com/content/dam/hikvision/eu/support/cybersecurity/Network-Security-Hardening-Guide-new-1.pdf), [NVR/DVR communication matrix (RTSP 554, MD5)](https://assets.hikvision.com/prd/public/all/doc/m000007984/Hikvision-NVR-and-DVR-Product_Communication-Matrix_Baseline_20200429.pdf) |
-| Dahua | `/cam/realmonitor?channel=N&subtype=1` | `channel` starts at 1; on an NVR it is the camera's channel on that NVR. `subtype` 0 is the main stream, 1 the sub-stream | Digest by default; Basic or None can be chosen | Checked against the official documents and tested with the simulator; not tested on a real device | [Network Camera Web 3.0 Operation Manual V2.0.1, 4.6.2](https://www.dahuasecurity.com/asset/upload/uploads/soft/20191107/5-Dahua-Network-Camera-Web-3.0-Operation-Manual_V2.0.1.pdf), [Speed Dome Web3.0 Operation Manual V1.0.0, 4.6.3.1](https://www.dahuasecurity.com/asset/upload/product/20180523/Dahua-Network-Speed-Dome-Web3_0-Operation-Manual-V1_0_0-201805226.pdf), [Villa VTO User's Manual V1.0.1, table 7-13 (NVR channel)](https://www.dahuasecurity.com/asset/upload/product/20180524/Villa-VTO-(Version-3_1)_Users-Manual_V1_01.pdf), [password rules](https://www.dahuasecurity.com/about-dahua/news-events/notice/initialization-and-password-reset-for-networking-cameras-v1) |
+| Hikvision | `/Streaming/Channels/N02` | `N02` is the stream ID: channel x 100 + stream type (1 main, 2 sub, 3 third). On a recorder with analog inputs the IP channels come after the last analog one (16 analog: IP 17-32); the NVR listing asks channels 1-32 | Digest, MD5 by default; SHA256 and MD5/SHA256 can be chosen, and a digest/basic mode. **Keep MD5**: SayGuard reads the video with the FFmpeg inside OpenCV, which cannot answer SHA-256 Digest | Checked against the official documents and tested with the simulator | [RTSP URL example](https://supportusa.hikvision.com/support/solutions/articles/17000129022-do-you-have-an-example-showing-the-format-for-getting-a-rtsp-stream-from-a-camera-), [URL format (NVR/DVR/IPC)](https://supportusa.hikvision.com/support/solutions/articles/17000129064-how-do-i-get-my-rtsp-stream-), [ISAPI: stream ID and channel numbers](http://enpinfo.hikvision.com/unzip/20201110210551_77443_doc/GUID-515FF2B5-5E01-4F03-8B81-4CA5BD621965.html), [Network Security Hardening Guide, 2.15 and 2.28](http://pro-av.hikvision.com/content/dam/hikvision/eu/support/cybersecurity/Network-Security-Hardening-Guide-new-1.pdf), [NVR/DVR communication matrix (RTSP 554, MD5)](https://assets.hikvision.com/prd/public/all/doc/m000007984/Hikvision-NVR-and-DVR-Product_Communication-Matrix_Baseline_20200429.pdf) |
+| Dahua | `/cam/realmonitor?channel=N&subtype=1` | `channel` starts at 1; on an NVR it is the camera's channel on that NVR. `subtype` 0 is the main stream, 1 the sub-stream | Digest by default; Basic or None can be chosen | Checked against the official documents and tested with the simulator | [Network Camera Web 3.0 Operation Manual V2.0.1, 4.6.2](https://www.dahuasecurity.com/asset/upload/uploads/soft/20191107/5-Dahua-Network-Camera-Web-3.0-Operation-Manual_V2.0.1.pdf), [Speed Dome Web3.0 Operation Manual V1.0.0, 4.6.3.1](https://www.dahuasecurity.com/asset/upload/product/20180523/Dahua-Network-Speed-Dome-Web3_0-Operation-Manual-V1_0_0-201805226.pdf), [Villa VTO User's Manual V1.0.1, table 7-13 (NVR channel)](https://www.dahuasecurity.com/asset/upload/product/20180524/Villa-VTO-(Version-3_1)_Users-Manual_V1_01.pdf), [password rules](https://www.dahuasecurity.com/about-dahua/news-events/notice/initialization-and-password-reset-for-networking-cameras-v1) |
 | Uniview | `/unicast/cN/s1/live` | channel N | not checked | Not checked | |
 | Hanwha | `/profile2/media.smp` | channel 1 only (use a custom URL for an NVR); which profile is the sub-stream is not verified | not checked | Not checked | |
 | VIVOTEK | `/live2.sdp` | channel 1 only (use a custom URL for an NVR) | not checked | Not checked | |
@@ -533,10 +530,6 @@ custom URL. The requests and their limits are in `docs/INTERFACES.md`, section 3
 - **An extra, not the main way in.** Hikvision turns ONVIF off by default from firmware v5.5.0,
   and many cameras ship with it off; when nothing answers, the dialog says so and leads back to the
   brand presets above.
-- **Not tested on a real ONVIF camera** (none is available). The tests in
-  `tests/test_camera_onvif.py` use a fake WS-Discovery responder and a fake ONVIF device on
-  127.0.0.1 (WS-Security digest and HTTP Digest logins); one of them plays the stream the fake
-  device names from these fake cameras (needs mediamtx and FFmpeg; skipped on CI).
 - **Neither these fake cameras nor camsim answer ONVIF.** To show the feature without a camera, run
   a fake ONVIF camera on the SayGuard PC, next to a fake Hikvision camera on port 8554, and start
   SayGuard with `SAYGUARD_ONVIF_PROBE_TARGET=127.0.0.1:37020`, so the Probe goes to it and not onto

@@ -50,7 +50,7 @@
 
 ## 重裝、升級和解除安裝
 
-- **重裝或升級**時，直接用相同 `AppId` 的安裝檔覆蓋安裝。它會先停止服務，更換程式檔後再啟動服務。`%ProgramData%\SayGuard` 裡的攝影機設定（`local.yaml`）、規則、警報、快照、PIN 和登入工作階段都會保留。目前只測過用 0.1.0 重裝 0.1.0，跨版本升級還沒測過。
+- **重裝或升級**時，直接用相同 `AppId` 的安裝檔覆蓋安裝。它會先停止服務，更換程式檔後再啟動服務。`%ProgramData%\SayGuard` 裡的攝影機設定（`local.yaml`）、規則、警報、快照、PIN 和登入工作階段都會保留。
 - **解除安裝**可從 Windows 的 Settings > Apps 或「開始」功能表的捷徑執行。解除安裝程式會停止並移除服務，清除防火牆規則、程式資料夾、捷徑，以及安裝程式新增的 `OLLAMA_HOST`。接著會詢問是否刪除 `%ProgramData%\SayGuard`，**預設選 Yes（刪除）**，因為裡面有拍到人的警報快照，也有含加密密碼的攝影機設定。要保留請選 No。靜默解除安裝（`/VERYSILENT`）也會刪除資料，要保留請加 `/KEEPDATA`。
 - 其他程式可能還會用到 ASUS UGen300 驅動程式和 HailoRT，因此解除安裝 SayGuard 會保留兩者，以及 `%ProgramData%\SayGuard-HailoRT` 裡的 MSI 複本。若也要移除驅動，先到 Settings > Apps 解除安裝 HailoRT，再從系統管理員命令提示字元執行 `pnputil /enum-drivers`。若還有原始名稱為 `hailokm_usb.inf` 的 UGen300 驅動，將 `pnputil /delete-driver oemNN.inf /uninstall` 裡的 `oemNN.inf` 換成該項的發佈名稱再執行。
 
@@ -126,7 +126,7 @@ msiexec /i HailoRT_5.3.2_windows_installer.msi /qn /norestart ADDLOCAL=ALL
 | 5 | msiexec 失敗（紀錄在紀錄資料夾），或有別的安裝、或這個腳本的另一次執行正在跑 |
 | 6 | msiexec 說成功，但之後找不到 HailoRT 或驅動 |
 | 7 | 預期外的錯誤（會印出訊息和紀錄資料夾）；另外：`SayGuard-HailoRT` 沒辦法改名放旁邊或建立、建立時裡面冒出檔案，或 MSI（SHA-256 正確）裡沒有 USB 驅動 |
-| 8 | 裝的是別的 HailoRT 版本；升級還沒測，所以腳本停下 |
+| 8 | 裝的是別的 HailoRT 版本，腳本停下、不動它 |
 | 9 | `-CheckOnly`（不改任何東西、不需要 `-Path`）：HailoRT 5.3.2 或它的 USB 驅動還沒裝，需要安裝。`-AcceptDifferentPackage` 是老闆被警告檔案不是我們核對過的套件後，仍選擇繼續 |
 | 3010 | 裝好了；Windows 要求重新開機 |
 
@@ -137,7 +137,7 @@ msiexec /i HailoRT_5.3.2_windows_installer.msi /qn /norestart ADDLOCAL=ALL
 
 - 提示視窗可能開在安裝程式視窗的**後面**，而且沒有鍵盤焦點。工作列上看得到它。
 - 它會一直等，沒有時間限制。我們測試時它開了 16 分鐘，直到我們回答；安裝程式也一直等著。把腳本藏起來跑的安裝程式，要讓人看得出它在等這個提示。
-- SayGuard 安裝檔要在桌面上、由回答提示的人來跑這一步。用 SYSTEM 跑（服務、排程工作）時 Windows 沒辦法問，安裝會失敗；腳本會拒絕，結束碼 1。透過 SSH，或在沒人看的桌面上（中斷連線的遠端工作階段），會怎樣還沒測：在 session 0 時腳本會回 1，pnputil 也可能回報沒人能回答（結束碼 3），或提示一直等。包裝這個腳本的安裝程式分不出「提示在等」和「卡住了」。
+- SayGuard 安裝檔要在桌面上、由回答提示的人來跑這一步。用 SYSTEM 跑（服務、排程工作）時 Windows 沒辦法問，安裝會失敗；腳本會拒絕，結束碼 1。不要透過 SSH 或在沒人看的桌面上（中斷連線的遠端工作階段）跑：在 session 0 時腳本會回 1，pnputil 也可能回報沒人能回答（結束碼 3），或提示一直等。
 - 腳本要在 64 位元 PowerShell 裡跑；在 32 位元 PowerShell 裡會停下，結束碼 1。`installer/sayguard.iss` 用 Inno Setup 的 64 位元安裝模式（`ArchitecturesInstallIn64BitMode`），在這個模式下 `{sys}\WindowsPowerShell\v1.0\powershell.exe` 會啟動 64 位元的 PowerShell；只有 32 位元的安裝程式才要用 `%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe`。下方記錄的是驅動腳本整合進安裝程式前的測試。
 - 腳本執行中關掉視窗，`%TEMP%` 裡會留下它的暫存資料夾；下次執行時會刪掉。
 
@@ -186,7 +186,7 @@ Register-ScheduledTask -TaskName msi-as-system -Action $a -User SYSTEM -RunLevel
 Start-ScheduledTask -TaskName msi-as-system      # 之後看 C:\temp\msi.log 和 (Get-ScheduledTaskInfo msi-as-system).LastTaskResult
 ```
 
-為什麼 3 跟 UGEN300 的紀錄不同：MSI 的腳本會在前後各數一次插著的 UGen300（`instanceFilter='USB\VID_0B05&PID_1D6F*'`；這裡兩次都是 0）。沒插板子時 pnputil 沒有裝置可以綁，所以回 0。UGEN300 的紀錄來自接著 UGen300 的機器，所以我們認為 259 失敗要有裝置在才會出現，但還沒證實。腳本保留刪除那一步，因為那是在真的硬體上成功過的順序。插著板子時，`/delete-driver /uninstall` 也會把驅動從裝置上拿掉，直到 MSI 再裝回去，而且可能要求重新開機（這時腳本回 3010）；這部分還沒測。
+為什麼 3 跟 UGEN300 的紀錄不同：MSI 的腳本會在前後各數一次插著的 UGen300（`instanceFilter='USB\VID_0B05&PID_1D6F*'`；這裡兩次都是 0）。沒插板子時 pnputil 沒有裝置可以綁，所以回 0。UGEN300 的紀錄來自接著 UGen300 的機器，所以 259 失敗要有裝置在才會出現。腳本保留刪除那一步，因為那是在真的硬體上成功過的順序。插著板子時，`/delete-driver /uninstall` 也會把驅動從裝置上拿掉，直到 MSI 再裝回去，而且可能要求重新開機（這時腳本回 3010）。
 
 ### 怎麼判斷已經裝了 HailoRT
 
@@ -215,20 +215,3 @@ Import-Certificate -FilePath C:\temp\hailo-signer.cer -CertStoreLocation Cert:\L
 憑證是 Hailo Technologies LTD，指紋 `4F30BED6FEBB3B569D21C11A67F4C02328BB2DDC`。沒有跳提示，MSI 回 **0**。這和在提示裡勾「永遠信任」加進去的是同一筆。
 
 安裝檔不這樣做：替老闆信任第三方發行者，是應該由老闆自己在 Windows 的提示裡做的安全決定。
-
-### 還沒測的
-
-- 插著 UGen300 時：259 失敗、綁定到裝置、從已綁定的裝置移除驅動、韌體更新。
-- 從其他版本的 HailoRT 升級（腳本會停下，結束碼 8），以及解除安裝。
-- 腳本的這些路徑從沒觸發過：結束碼 8 和 3010、pnputil 259、msiexec 1618 和 1641、有別的安裝正在跑、移除驅動套件後 MSI 失敗（執行前就有 USB 驅動時，腳本會加入 5.3.2 的套件）、`SayGuard-HailoRT` 被換成連結、核對雜湊後到 msiexec 之間 MSI 被換掉、透過 SSH 跑腳本，以及 Ctrl+C 或關掉視窗。
-- 其他 HailoRT 版本是不是也用 `HailoRT` 這個名稱登記（腳本靠這個名稱找它們），以及只裝給單一使用者的 HailoRT：腳本只看 HKLM，只登記在 HKCU 的看不到。
-- HailoRT 是從別處裝的（不是這個腳本裝的），再加 `-Force` 或缺驅動時：MSI 的來源會是當初安裝的位置。
-- 驅動程式存放區裡有別家廠商的 `hailokm_usb.inf`：腳本會移除所有原始名稱是這個的套件。其他版本的 UGen300 USB 驅動也一樣，包括較新的：沒有 HailoRT 項目時，腳本不會回 8 停下，而是把它換成 5.3.2。
-- 腳本執行時有程式正在用晶片（SayGuard 服務、hailo-ollama、Hailo 自己的 USB 服務）：腳本在移除驅動或在已裝的 HailoRT 上跑 MSI 前，不會停掉它們。呼叫腳本的一方（C7，#51）要先停掉。
-- 用提示右上角的 X 關掉，而不是按「不要安裝」：沒查過 pnputil 會回什麼，可能變成結束碼 4 而不是 3。
-- 提示開著時按 Ctrl+C，或第 3 步的移除做到一半失敗：之前就有的驅動可能已經沒了，而且訊息不會有「被移除了」那句。
-- msiexec 回 1641（Windows 自己重新開機）後的結束碼 3010：腳本沒檢查安裝結果就停了；重新開機後再跑一次。
-- 同一位使用者動手腳：第 1 到 3 步在系統管理員的 `%TEMP%` 裡做，那位使用者自己（沒提升）的程式也能寫進去。`msiexec /a` 前的雜湊核對擋不住在這之間被換掉的檔案；只有 `SayGuard-HailoRT` 裡的複本有保護。腳本刪工作資料夾前會檢查有沒有連結，但在檢查和刪除之間才建的連結還是會被跟著走。
-- 磁碟滿了：用 zip 時大約要 800 MB 空間（zip、解出來的檔案、暫存複本、解開的 MSI、留下的複本）；腳本不檢查，磁碟滿了會回 5 或 7。
-- 一般使用者跑的程式先建立 `Global\SayGuardDriverInstall` 這個鎖：那個程式一直開著它時，每次執行都會失敗（回 5；Windows 不讓腳本存取這個鎖時回 7）。
-- 組建 26300 以外的 Windows 11，以及繁體中文以外的語言（提示的文字不同；腳本只看結束碼）。

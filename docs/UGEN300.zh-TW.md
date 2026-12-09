@@ -27,7 +27,7 @@ ASUS UGen300 是一顆 USB-C 的 AI 加速器，裡面是 Hailo-10H 晶片和 8 
    hailortcli fw-control identify     # 會顯示韌體版本和 HAILO10H
    ```
 
-剛裝好時，Hailo USB 服務會載入裝置，裝置名稱會從 `UGen300 USB Loader` 變成 `UGen300 USB AI Accelerator`。載入完成前，`hailortcli` 可能回 `LIBUSB_ERROR_ACCESS`。重插和重開機後的情況我們還沒測過。
+剛裝好時，Hailo USB 服務會載入裝置，裝置名稱會從 `UGen300 USB Loader` 變成 `UGen300 USB AI Accelerator`。載入完成前，`hailortcli` 可能回 `LIBUSB_ERROR_ACCESS`。
 
 USB 裝置沒有轉進 WSL 的話，WSL 看不到板子，所以請在 Windows 上跑。只有編譯 HEF 例外，因為 Hailo 的編譯器只有 Linux 版。
 

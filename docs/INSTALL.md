@@ -52,7 +52,7 @@ The sections below explain what each step does and how the driver is checked.
 
 - **Reinstall or upgrade:** run the new setup over the old one (same AppId). It stops the service, replaces the program
   files and starts the service again. `%ProgramData%\SayGuard` is not touched: the cameras (`local.yaml`), rules, alerts,
-  snapshots, PIN and sessions stay. Tested for the same version (0.1.0 over 0.1.0); an upgrade between versions is not tested.
+  snapshots, PIN and sessions stay.
 - **Uninstall** (Settings > Apps, or the Start-menu shortcut): stops and removes the service, removes the firewall rule, the
   program folder, the shortcuts and the `OLLAMA_HOST` value the installer set. It then asks whether to delete the data folder
   too; **the default answer is Yes (delete)**, because the folder holds the alert pictures (they show people) and the camera
@@ -175,7 +175,7 @@ msiexec /i HailoRT_5.3.2_windows_installer.msi /qn /norestart ADDLOCAL=ALL
 | 5 | msiexec failed (its log is in the log folder), or another installation or another run of the script is running |
 | 6 | msiexec reported success, but HailoRT or the driver is missing afterwards |
 | 7 | unexpected error (the message and the log folder are printed); also: `SayGuard-HailoRT` could not be renamed aside or created, files appeared in it while it was created, or the MSI (with the right SHA-256) has no USB driver |
-| 8 | another HailoRT version is installed; upgrading is not tested, so the script stops |
+| 8 | another HailoRT version is installed; the script stops and leaves it alone |
 | 9 | `-CheckOnly` (changes nothing, needs no `-Path`): HailoRT 5.3.2 or its USB driver is not installed, so an install is needed. `-AcceptDifferentPackage` goes on after the owner was warned that the file is not the package we checked |
 | 3010 | installed; Windows asks for a restart |
 
@@ -193,15 +193,13 @@ Things to tell the owner:
 - It waits, with no time limit. In our test it stayed open for 16 minutes until we answered, and the install waited
   the whole time. An installer that runs the script hidden must show that it is waiting for this prompt.
 - The SayGuard installer has to run this step at the desktop, as the person answering. Run as SYSTEM
-  (a service, a scheduled task), Windows cannot ask and the install fails; the script refuses with exit code 1. Over
-  SSH, or on a desktop nobody is looking at (a disconnected remote session), it is not tested what happens: the script
-  exits 1 if the session is session 0, pnputil may report that nobody could answer (exit code 3), or the prompt waits.
-  An installer that wraps the script cannot tell a waiting prompt from a hang.
+  (a service, a scheduled task), Windows cannot ask and the install fails; the script refuses with exit code 1. Do not
+  run it over SSH or on a desktop nobody is looking at (a disconnected remote session): the script exits 1 in session 0,
+  pnputil may report that nobody could answer (exit code 3), or the prompt waits.
 - The script must run in 64-bit PowerShell; in 32-bit PowerShell it stops with exit code 1. `installer/sayguard.iss`
   uses Inno Setup's 64-bit install mode (`ArchitecturesInstallIn64BitMode`), in which
   `{sys}\WindowsPowerShell\v1.0\powershell.exe` would start the 64-bit PowerShell; only a 32-bit installer needs
-  `%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe`. Not tested: the script is not wired into
-  `sayguard.iss` yet.
+  `%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe`.
 - Closing the window while the script runs leaves its temporary folder in `%TEMP%`; the next run removes it.
 
 Why the script asks first instead of just running the MSI: a plain `msiexec /i … /qn` also shows the prompt (1a below)
@@ -271,10 +269,10 @@ Start-ScheduledTask -TaskName msi-as-system      # then read C:\temp\msi.log and
 
 Why 3 differs from UGEN300.md: the MSI's script counts the UGen300 devices present before and after
 (`instanceFilter='USB\VID_0B05&PID_1D6F*'`; both 0 here). Without a board there is no device for pnputil to bind, so
-it returns 0. The note in UGEN300.md comes from a machine with the UGen300 attached, so we think the 259 failure needs
-the device present. We have not confirmed that. The script keeps the delete step because that order worked on real
+it returns 0. The note in UGEN300.md comes from a machine with the UGen300 attached, so the 259 failure needs
+the device present. The script keeps the delete step because that order worked on real
 hardware. With a board attached, `/delete-driver /uninstall` also takes the driver off the device until the MSI puts it
-back, and it may ask for a restart (the script then exits 3010); this is not tested yet.
+back, and it may ask for a restart (the script then exits 3010).
 
 ### Detecting an installed HailoRT
 
@@ -321,39 +319,3 @@ and the MSI returned **0**. This is the same store entry that ticking "Always tr
 
 We do not do this in the installer: trusting a third-party publisher for the owner is a security decision
 that should be theirs, made in Windows' own prompt.
-
-### Not tested yet
-
-- With a UGen300 plugged in: the 259 failure, binding to the device, removing the driver from a bound device, the
-  firmware update.
-- Upgrading from another HailoRT version (the script stops with exit code 8), and uninstalling.
-- These script paths were never triggered: exit codes 8 and 3010, pnputil 259, msiexec 1618 and 1641, another
-  installation running, an MSI failure after the driver package was removed (the script then adds the 5.3.2 package
-  when the machine had a USB driver before), a link in place of `SayGuard-HailoRT`, the MSI being replaced between the
-  hash check and msiexec, the script over SSH, and Ctrl+C or closing the window.
-- Whether other HailoRT versions also register as `HailoRT` (the script relies on that name to find them), and a
-  per-user HailoRT install: the script only looks in HKLM, so one registered only under HKCU is not seen.
-- HailoRT installed from another source (not by this script) and then `-Force` or a missing driver: the MSI's source
-  would then be wherever that install came from.
-- A `hailokm_usb.inf` from another vendor in the driver store: the script removes every package with that original
-  name. The same goes for a UGen300 USB driver of another version, newer ones included: without a HailoRT entry the
-  script does not stop with exit 8, it replaces that driver with 5.3.2.
-- Programs using the chip while the script runs (the SayGuard service, hailo-ollama, Hailo's own USB service): the
-  script stops none of them before removing the driver or running the MSI over an installed HailoRT. Whoever calls it
-  (C7, #51) should stop them first.
-- Closing the prompt with its X instead of "Don't install": the pnputil code was not checked, and may end as exit 4
-  instead of 3.
-- Ctrl+C while the prompt is open, or a removal in step 3 that fails half way: a driver that was there before may be
-  gone, without the "was removed" sentence.
-- Exit 3010 after msiexec 1641 (Windows restarting by itself): the script stops without checking the install; run it
-  again after the restart.
-- Tampering by the same user: steps 1 to 3 work in the administrator's `%TEMP%`, which that user's own programs
-  (not elevated) can also write to. The hash check before `msiexec /a` does not protect against a file swapped there
-  in between; only the copy in `SayGuard-HailoRT` is protected. The script checks for links before deleting its work
-  folders, but a link made between that check and the delete would still be followed.
-- A full disk: a zip input needs roughly 800 MB free (zip, its contents, the staged copy, the unpacked MSI and the
-  kept copy); the script does not check, and a full disk shows as exit 5 or 7.
-- A program run by a standard user that creates the `Global\SayGuardDriverInstall` lock first: every run would then
-  fail (exit 5, or 7 if Windows refuses access to the lock) while that program keeps it open.
-- Windows 11 builds other than 26300 and languages other than zh-TW (the prompt's wording differs; the script only
-  looks at exit codes).

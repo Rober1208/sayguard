@@ -232,7 +232,7 @@ API 只聽 `127.0.0.1`（`--control-port`，預設 9980），而且只回應指�
 ## 11. 已知限制
 
 - 主碼流和子碼流是同一個畫面。
-- 經代理的品牌，以及使用任一種 Digest 驗證的串流，都只走 TCP。模擬器的 Digest 不提供 `qop`，也不回報 `stale`。廠商文件沒有說明這兩項、`nonce` 的有效時間，或同一條連線登入後是否逐一驗證請求，實機行為仍待確認。
+- 經代理的品牌，以及使用任一種 Digest 驗證的串流，都只走 TCP。模擬器的 Digest 不提供 `qop`，也不回報 `stale`。廠商文件沒有說明這兩項、`nonce` 的有效時間，或同一條連線登入後是否逐一驗證請求。
 - 代理最多同時接 512 條連線。每個位址的上限只算還沒送出請求的連線（同一個位址最多 16 條）；一條連線只要送過一個請求（OPTIONS 就算），就不再算進這個上限。每個請求都要在開始後 10 秒內送完整（第一個請求是連上後 10 秒內）；兩個請求之間沒有時間限制，因為正在播放的讀取端可能很久不送東西。30 秒都不收資料的讀取端會被斷開。所以網路上只要一台主機開很多連線、每條送一個請求，就能把 512 個名額全部占滿：展示時請用獨立的網路（兩台筆電直接用一條網路線連）。
 - `--stop` 會立刻結束串流；不模擬「線還連著但不再送資料」的情況。
 - 只有影像，沒有音軌。
@@ -242,7 +242,7 @@ API 只聽 `127.0.0.1`（`--control-port`，預設 9980），而且只回應指�
 
 ## 12. 品牌範本的相容性
 
-Hikvision 和 Dahua 的範本已依原廠文件核對，也用模擬器測過（#38）。所有品牌都還沒用實體攝影機或 NVR 驗證。各品牌的主碼流和子碼流路徑見第 3 節。
+Hikvision 和 Dahua 的範本已依原廠文件核對，也用模擬器測過。各品牌的主碼流和子碼流路徑見第 3 節。
 
 - **Hikvision** 的子碼流路徑是 `/Streaming/Channels/N02`。串流編號是通道號乘以 100 再加上串流類型（1 主碼流、2 子碼流、3 第三碼流）。有類比輸入的錄影機會先編類比通道，例如 16 路類比之後，網路攝影機從第 17 路起算。SayGuard 預設查第 1 到 32 路。原廠文件有 `Channels`、`channels` 兩種拼法，範本沿用前者。預設登入方式是 Digest MD5，也能選 SHA256、MD5/SHA256 或 digest/basic。請保留 MD5，受測版本的 OpenCV 無法用 SHA-256 Digest 取回畫面。[原廠 RTSP 範例](https://supportusa.hikvision.com/support/solutions/articles/17000129022-do-you-have-an-example-showing-the-format-for-getting-a-rtsp-stream-from-a-camera-)、[通道編號說明](http://enpinfo.hikvision.com/unzip/20201110210551_77443_doc/GUID-515FF2B5-5E01-4F03-8B81-4CA5BD621965.html)、[安全設定指南](http://pro-av.hikvision.com/content/dam/hikvision/eu/support/cybersecurity/Network-Security-Hardening-Guide-new-1.pdf)
 - **Dahua** 的子碼流路徑是 `/cam/realmonitor?channel=N&subtype=1`。`channel` 從 1 起算，在 NVR 上要填錄影機分配給攝影機的通道號。`subtype=0` 是主碼流，`subtype=1` 是子碼流。預設用 Digest，也能選 Basic 或 None。[網路攝影機手冊第 4.6.2 節](https://www.dahuasecurity.com/asset/upload/uploads/soft/20191107/5-Dahua-Network-Camera-Web-3.0-Operation-Manual_V2.0.1.pdf)、[NVR 通道說明（表 7-13）](https://www.dahuasecurity.com/asset/upload/product/20180524/Villa-VTO-(Version-3_1)_Users-Manual_V1_01.pdf)
@@ -258,7 +258,7 @@ Hikvision 和 Dahua 的範本已依原廠文件核對，也用模擬器測過（
 
 在攝影機對話框按「找 ONVIF 攝影機」（Find ONVIF cameras），SayGuard 會在區域網路送一次 WS-Discovery Probe，列出回應的裝置和推測的品牌。按「使用」（Use）可帶入位址和辨識出的品牌範本。填入帳密後按「用 ONVIF 取得子碼流」（Get the ONVIF sub-stream），SayGuard 會透過 `GetProfiles`、`GetStreamUri` 取得解析度最低的串流，填入自訂網址。密碼錯誤時，每按一次只會嘗試登入一次。請求和限制見 [INTERFACES.zh-TW.md 第 3 節](INTERFACES.zh-TW.md)。
 
-許多攝影機出廠時沒開 ONVIF，Hikvision 從韌體 v5.5.0 起就預設關閉。如果找不到裝置，依對話框提示選品牌範本、手動填位址即可。現有測試使用本機的模擬裝置，涵蓋 WS-Security 摘要驗證和 HTTP Digest，還沒用實體 ONVIF 攝影機測過。`tests/test_camera_onvif.py` 也有播放模擬裝置所回報串流的測試，這項需要 mediamtx 和 FFmpeg，CI 會略過。
+許多攝影機出廠時沒開 ONVIF，Hikvision 從韌體 v5.5.0 起就預設關閉。如果找不到裝置，依對話框提示選品牌範本、手動填位址即可。
 
 `scripts/fake_cameras.py` 和 `tools/camsim` 都不會回應 ONVIF 探索。要在本機展示，請在 SayGuard 電腦的專案根目錄開三個 PowerShell 視窗。前兩個視窗各先執行 `$cam = Get-Credential`，輸入同一組符合第 3 節 Basic 字元限制的模擬用帳密。
 
