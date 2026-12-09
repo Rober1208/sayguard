@@ -64,7 +64,7 @@ SayGuard 本身：Copyright (C) 2026 逼寶隊，以 GNU AGPL-3.0 授權釋出�
 
 Ultralytics（AGPL-3.0）、FastAPI/Starlette（MIT）、Uvicorn（BSD-3）、OpenCV（Apache-2.0）、PyTorch（BSD-3）、Transformers（Apache-2.0）、Ollama（MIT）、opencc-python-reimplemented（Apache-2.0）、huggingface_hub（Apache-2.0，`scripts/fetch_smartspaces.py`）、motmetrics（MIT，`scripts/eval_site.py`）、pycocotools（BSD-2-Clause，`hailo/eval_int8.py`）、NumPy（BSD-3）、PyYAML（MIT）、Pydantic（MIT）、HTTPX（BSD-3）、psutil（BSD-3）、Accelerate（Apache-2.0）、Pillow（MIT-CMU）、python-multipart（Apache-2.0）、ftfy（Apache-2.0）、regex（Apache-2.0）、Ultralytics 的 CLIP 分支（MIT）、pytest（MIT）、onnxruntime（MIT，`hailo/eval_same_nms.py`）、edge-tts（LGPL-3.0，只有 `scripts/eval_spoken_rules.py` 使用）、Hailo Model Zoo（MIT）；Hailo Dataflow Compiler 與 HailoRT（Hailo 授權，需從 Hailo Developer Zone 下載，本專案不再散布）。
 
-串流與資料集腳本會把 FFmpeg 當作獨立程式執行，授權依建置方式為 LGPL 或 GPL。SayGuard 安裝檔隨附 LGPL 版 `ffmpeg.exe`。mediamtx（MIT）是模擬攝影機測試台（`scripts/fake_cameras.py` 和 `scripts/check_codecs.py`，見 `docs/CAMERAS.zh-TW.md`）的 RTSP 伺服器，另外下載，不再散布。
+串流與資料集腳本會把 FFmpeg 當作獨立程式執行，授權依建置方式為 LGPL 或 GPL。SayGuard 安裝檔隨附 LGPL 版 `ffmpeg.exe`。mediamtx（MIT）是模擬攝影機測試台（`scripts/fake_cameras.py` 和 `scripts/check_codecs.py`，見 `docs/CAMERA_SIMULATOR.zh-TW.md`）的 RTSP 伺服器，另外下載，不再散布。
 
 偵測模型的程式用到 Ultralytics（AGPL-3.0），因此本專案也以 AGPL-3.0 釋出（見 `LICENSE`），讓整體授權保持相容。另外，競賽的智慧財產條款（得獎者授權 ASUS/Intel/Hailo 使用參賽作品）不影響第三方授權。
 

@@ -92,7 +92,7 @@ Hailo Developer Zone, not redistributed here). FFmpeg (LGPL or GPL depending on 
 run as a separate program by the stream and dataset scripts; the installer carries an LGPL build
 of it (see the installer section below).
 mediamtx (MIT) is the RTSP server of the fake-camera bench (`scripts/fake_cameras.py` and
-`scripts/check_codecs.py`, see `docs/CAMERAS.md`); it is downloaded separately and not
+`scripts/check_codecs.py`, see `docs/CAMERA_SIMULATOR.md`); it is downloaded separately and not
 redistributed.
 
 Because the detector code path uses Ultralytics (AGPL-3.0), this repository is released

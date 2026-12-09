@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import fake_cameras as fc  # noqa: E402
 
-DOC = ROOT / "docs" / "CAMERAS.md"
+DOC = ROOT / "docs" / "CAMERA_SIMULATOR.md"
 
 
 # ---------------------------------------------------------------------------
@@ -1096,7 +1096,7 @@ def test_status_fields_match_the_documentation(tmp_path):
     top, chan = documented_fields(DOC, ("Status: top level", "Status: each channel"))
     assert set(st) == top
     assert set(st["channels"][0]) == chan
-    zh = documented_fields(DOC.with_name("CAMERAS.zh-TW.md"), ("狀態：頂層欄位", "狀態：每一路的欄位"))
+    zh = documented_fields(DOC.with_name("CAMERA_SIMULATOR.zh-TW.md"), ("狀態：頂層欄位", "狀態：每一路的欄位"))
     assert zh == (top, chan)
     c = st["channels"][1]
     assert c["id"] == "cam2" and c["sending"] is False and c["readers"] == 0

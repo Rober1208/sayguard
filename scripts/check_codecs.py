@@ -10,7 +10,7 @@ The licence check matters for the installer: opencv-python bundles its own FFmpe
 SayGuard may only ship an LGPL build (no GPL x264/x265).  The load measurement reads the
 streams only through sayguard.sources.VideoSource, the class the pipeline uses, from a
 fake_cameras instance in copy mode (no encoding on this PC, so the numbers are the reader's).
-Usage and conclusions: docs/CAMERAS.md.
+Usage and conclusions: docs/CAMERA_SIMULATOR.md.
 """
 from __future__ import annotations
 
@@ -806,7 +806,7 @@ def frame_rate(text: str) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="OpenCV/FFmpeg decode checks for SayGuard. See docs/CAMERAS.md.")
+    p = argparse.ArgumentParser(description="OpenCV/FFmpeg decode checks for SayGuard. See docs/CAMERA_SIMULATOR.md.")
     p.add_argument("--grab", action="store_true", help="save one frame per fake camera as PNG")
     p.add_argument("--streams", type=stream_counts, default=None,
                    help="measure decode load with N streams, 1..64 (or a list: 4,8,12,16)")
