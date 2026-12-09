@@ -4,7 +4,7 @@
 
 **SayGuard 是一套搭配 ASUS UGen300 USB的即時、輕量工安系統。一個專為中小型倉庫設計的快速導入解決方案。**
 
-**[看 3 分鐘介紹影片](https://youtu.be/eridUM5wwdE)**
+**[看 3 分鐘介紹影片](https://youtu.be/eridUM5wwdE)** · **[決賽簡報（PDF）](docs/slides/SayGuard_deck_zh-TW.pdf)**（[英文版](docs/slides/SayGuard_deck_en.pdf)）
 
 ![SayGuard 儀表板：一台筆電同時看 16 支攝影機](docs/img/stage2_dashboard_zh.jpg)
 

@@ -6,7 +6,7 @@ English | [繁體中文](README.zh-TW.md)
 
 No new computer and no GPU server: plug one ASUS UGen300 (about NT$6,390) into the laptop you already have, and it analyses 16 cameras at once. The video never leaves the site.
 
-**[Watch the 3-minute video](https://youtu.be/eridUM5wwdE)**
+**[Watch the 3-minute video](https://youtu.be/eridUM5wwdE)** · **[Final slides (PDF)](docs/slides/SayGuard_deck_en.pdf)** ([Chinese version](docs/slides/SayGuard_deck_zh-TW.pdf))
 
 ![SayGuard dashboard: one laptop watching 16 cameras](docs/img/stage2_dashboard_en.jpg)
 
