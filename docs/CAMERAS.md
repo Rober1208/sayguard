@@ -2,13 +2,13 @@ English | [繁體中文](CAMERAS.zh-TW.md)
 
 # Connecting cameras
 
-SayGuard reads the IP cameras or NVR (network video recorder) already on site. No new cameras and no new cabling. Cameras are added on the dashboard; no config file to edit.
+SayGuard reads the IP cameras or NVR (network video recorder) already on site, so there are no cameras to replace and no new cables to run. All cameras are added on the dashboard; no config file to edit.
 
 ## Before you start
 
 - The cameras (or the NVR) and the SayGuard PC are on the same network.
 - Have the camera's or NVR's IP address, user name and password at hand. The installer of your CCTV usually set them; the NVR screen or the vendor's app shows them too.
-- Know the camera brand. SayGuard has presets for Hikvision, Dahua, Uniview, Hanwha, VIVOTEK and XMEye / white-label. Any other brand goes in as a Custom URL.
+- Check which brand the cameras are. SayGuard has presets for Hikvision, Dahua, Uniview, Hanwha, VIVOTEK and XMEye / white-label. Any other brand goes in as a Custom URL.
 
 ## Add one camera
 
