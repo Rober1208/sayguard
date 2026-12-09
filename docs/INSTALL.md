@@ -5,6 +5,49 @@ English | [繁體中文](INSTALL.zh-TW.md)
 This guide covers the SayGuard installer on Windows 11 x64, its pre-install checks and service test,
 reinstallation and removal, and the ASUS UGen300 driver and HailoRT.
 
+## The installer, step by step
+
+These screenshots come from a Windows 11 laptop that had never had SayGuard, installing from a USB stick; the whole run takes about three
+minutes. That laptop had no UGen300 plugged in, so the note in step 2 says "No UGen300 was found".
+
+1. **Have two files ready:** the SayGuard setup program and the UGen300 driver downloaded from ASUS (a zip; no need to
+   unpack it). A USB stick or the PC's own disk both work.
+
+   ![The driver zip and the SayGuard setup on a USB stick](img/install/install_01_usb.png)
+
+2. **Run `SayGuard_Setup_<version>.exe`.** It first reminds you to plug the UGen300 into a USB-C port on the PC itself,
+   not through a hub. You can install before the UGen300 is plugged in and plug it in later.
+
+   ![The note before installing](img/install/install_02_before.png)
+
+3. **Accept the licence and keep the default folder**; press Next.
+
+4. **Choose the UGen300 driver.** If you have not downloaded it yet, press **Open the ASUS download page**, download the
+   Windows 11 version under Driver, then press **Browse...** and pick the zip. The setup checks that it is the right file.
+
+   ![Choosing the driver downloaded from ASUS](img/install/install_03_driver.png)
+
+5. **Read the note:** Windows is about to ask whether you trust Hailo, the maker of the UGen300's chip.
+
+   ![Windows will ask you something](img/install/install_04_windows_will_ask.png)
+
+6. **Tick "Always trust software from Hailo Technologies LTD" and press Install.** The question can open behind the setup
+   window; look for it on the taskbar. If you press "Don't install", the chip will not work, but you can run the setup again.
+
+   ![Windows Security: trust Hailo and install](img/install/install_05_trust_hailo.png)
+
+7. **Wait for the progress bar.**
+
+   ![Installing the UGen300 driver](img/install/install_06_progress.png)
+
+8. **Set a PIN.** When it is done the browser opens SayGuard (there is also a **SayGuard Dashboard** shortcut on the
+   desktop) and the setup wizard appears the first time. Set an admin PIN of 6 to 12 digits; changing rules or cameras
+   needs a login with it from then on. Then follow the wizard: cameras, safety mode, rules and the alarm sound.
+
+   ![Setup wizard, step 1: the admin PIN](img/install/install_07_wizard_pin.png)
+
+The sections below explain what each step does and how the driver is checked.
+
 ## Reinstall, upgrade and uninstall (the SayGuard installer)
 
 - **Reinstall or upgrade:** run the new setup over the old one (same AppId). It stops the service, replaces the program
