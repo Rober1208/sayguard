@@ -56,7 +56,7 @@
 
 ## 測試 Windows 服務（C3，#54）
 
-在已安裝 SayGuard 的電腦上接好 UGen300，並讓設定裡至少一路 RTSP 攝影機持續送影像（可以用筆電 1 的模擬攝影機）。確認晶片沒被其他程式占用。從專案根目錄開系統管理員 PowerShell，執行下列指令（`C:\temp` 須已存在）。
+在已安裝 SayGuard 的電腦上接好 UGen300，並讓設定裡至少一路 RTSP 攝影機持續送影像（可以用模擬攝影機，見 [CAMERA_SIMULATOR.zh-TW.md](CAMERA_SIMULATOR.zh-TW.md)）。確認晶片沒被其他程式占用。從專案根目錄開系統管理員 PowerShell，執行下列指令（`C:\temp` 須已存在）。
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File installer\test_service.ps1 -Log C:\temp\c3.txt
@@ -64,7 +64,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer\test_service.ps1 -
 
 腳本會啟動服務，需要時先註冊，再逐項印出 `PASS`、`FAIL` 或 `SKIP`。檢查項目包括服務能回應 `/api/state`、以 Windows 本機系統身分在 Session 0 執行、`detector_state.code` 為 `ok`、至少一路攝影機上線，以及 `%ProgramData%\SayGuard\state-product\events.db` 存在且有內容。接著腳本會停止服務，用 `hailortcli scan` 確認其他程式找得到晶片。
 
-腳本會移除這次才註冊的服務。原本就有的服務會留在停止狀態，測完用 `Start-Service sayguard` 恢復。**已安裝 SayGuard 的筆電請勿加 `-Remove`**，這個選項連原有服務也會刪除。加 `-DryRun` 只會列出測試步驟。如果 SayGuard 無法以服務身分運作，#54 的備案是讓展示筆電自動登入，再由工作排程器在登入時啟動 SayGuard。
+腳本會移除這次才註冊的服務。原本就有的服務會留在停止狀態，測完用 `Start-Service sayguard` 恢復。**已安裝 SayGuard 的電腦請勿加 `-Remove`**，這個選項連原有服務也會刪除。加 `-DryRun` 只會列出測試步驟。如果 SayGuard 無法以服務身分運作，#54 的備案是讓電腦自動登入，再由工作排程器在登入時啟動 SayGuard。
 
 ## UGen300 驅動程式和 HailoRT
 

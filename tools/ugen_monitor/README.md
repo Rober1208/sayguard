@@ -6,21 +6,21 @@
 
 ## 裝在哪、怎麼開
 
-筆電 2 上，把這個資料夾的檔案放到 `C:\Program Files\SayGuard\monitor\`，用 SayGuard 自己的 Python 跑。打開後瀏覽器開 `http://127.0.0.1:8090/`，右上角可以切換 EN／中文（網址也可以加 `?lang=zh`）。關掉黑色視窗，監控就停了。
+在裝了 SayGuard 的電腦上，把這個資料夾的檔案放到 `C:\Program Files\SayGuard\monitor\`，用 SayGuard 自己的 Python 跑。打開後瀏覽器開 `http://127.0.0.1:8090/`，右上角可以切換 EN／中文（網址也可以加 `?lang=zh`）。關掉黑色視窗，監控就停了。
 
-- **A. 筆電 2 本機，不用管理員（平常用這個）**：雙擊 `open_monitor.cmd`，桌面捷徑「SayGuard compute monitor」也是它。
+- **A. 本機，不用管理員（平常用這個）**：雙擊 `open_monitor.cmd`，桌面捷徑「SayGuard compute monitor」也是它。
   - 用目前登入的使用者開，不會跳管理員視窗。
   - SayGuard 要有 `/api/compute`，CPU 才能依工作拆開。
   - 它會加 `--show-chip`，顯示 UGen300 忙碌比例（見下面「四種檢視」）。
-- **B. 筆電 2 本機，用管理員**：`start_monitor.cmd`。給沒有 `/api/compute` 的舊版 SayGuard 用，從外面量 SayGuard 的 CPU，所以要管理員。
-- **C. 從筆電 1 看**：`view_on_laptop1.cmd`。用 SSH 在筆電 2 啟動監控，經通道在筆電 1 打開。
-  - 筆電 1 的 SSH 設定要有一個 `laptop2-wifi` 主機（帳號和金鑰）。
-  - 筆電 2 的位址寫在同資料夾的 `laptop2_address.txt`（一行）。這個檔只放在筆電上，`.gitignore` 已經排除，位址不會進 repo。
-  - 好處：筆電 2 的螢幕專門給儀表板，監控頁不會被算進「儀表板渲染」。
+- **B. 本機，用管理員**：`start_monitor.cmd`。給沒有 `/api/compute` 的舊版 SayGuard 用，從外面量 SayGuard 的 CPU，所以要管理員。
+- **C. 從另一台電腦看**：`view_on_laptop1.cmd`。用 SSH 在 SayGuard 電腦上啟動監控，經通道在另一台電腦打開。
+  - 那台電腦的 SSH 設定要有一個 `laptop2-wifi` 主機（指到 SayGuard 電腦，含帳號和金鑰）。
+  - SayGuard 電腦的位址寫在同資料夾的 `laptop2_address.txt`（一行）。這個檔只放在本機，`.gitignore` 已經排除，位址不會進 repo。
+  - 好處：SayGuard 電腦的螢幕專門給儀表板，監控頁不會被算進「儀表板渲染」。
 
 三種開法都會加 `--replace`：已經有一份監控在跑（例如上次 Wi-Fi 斷線留下的）就先關掉它。只關同一個資料夾裡的 monitor.py，不會關自己、不會關啟動它的視窗，也不會碰 SayGuard。
 
-在筆電 2 的 Edge 開監控頁時，它的耗用會算進「儀表板渲染」那一列。
+在 SayGuard 電腦的 Edge 開監控頁時，它的耗用會算進「儀表板渲染」那一列。
 
 ## 四種檢視
 
@@ -60,7 +60,7 @@
 | Qwen2.5-1.5B 每 token 約 3.1 GFLOP；一條規則約 2.1 TFLOP | 2 × 15.4 億參數；提示約 600 token、回答約 80 token | **估算** |
 | 筆電 CPU 理論峰值 | 核心數 × 32（AVX2 FMA，FP32）× 基礎時脈～最高時脈；只算得出 Intel Core 第 4–11 代，其他 CPU 不顯示這項比較 | 理論值，實際程式遠低於理論值 |
 | UGen300 規格 | ASUS 規格頁：40 TOPS INT4／20 TOPS INT8、8 GB LPDDR4、典型 2.5 W | 原廠規格 |
-| 模型檔大小 | 筆電 2 上的 .hef 檔 | 實測的檔案大小；不等於晶片上實際佔用的記憶體（頁面寫「模型檔大小」） |
+| 模型檔大小 | SayGuard 電腦上的 .hef 檔 | 實測的檔案大小；不等於晶片上實際佔用的記憶體（頁面寫「模型檔大小」） |
 
 FLOPs 一律算「2 × 乘加次數」，跟 Ultralytics 的 GFLOPs、Hailo 的 OPS 同一種算法。
 
@@ -71,13 +71,13 @@ FLOPs 一律算「2 × 乘加次數」，跟 Ultralytics 的 GFLOPs、Hailo 的 
 - 模型是用到才載入：語音模型在第一次語音指令、Qwen 在第一次產生規則、CLIP 在第一則安全帽警報時才載入，之前會顯示「等待中 · 第一次用到才載入」。
 - 轉錄語音或載入模型時，SayGuard 的狀態頁可能慢幾秒才回應。這時頁面沿用最後一筆狀態（最多 15 秒，上方會寫「模型狀態是 N 秒前的」）；超過 15 秒才改成「還沒讀到 SayGuard 的狀態」，不會亂填 0。
 - 轉錄語音時 SayGuard 的影像處理會暫停一下；LLM 產生規則時影像處理會變慢。這是 SayGuard 本身的行為，不是監控造成的。
-- 「儀表板渲染」是所有 Edge 處理程序的總和。筆電 2 螢幕關掉或 Edge 被遮住時，Edge 幾乎不畫，數字會接近 0，狀態會寫「頁面開著，沒在畫」並註明原因。
-- 筆電 2 鎖定時（鎖定畫面 LogonUI 在跑），Edge 完全停住：不收資料、不用 CPU，過一陣子連線也會斷，狀態就變「閒置」。
+- 「儀表板渲染」是所有 Edge 處理程序的總和。SayGuard 電腦的螢幕關掉或 Edge 被遮住時，Edge 幾乎不畫，數字會接近 0，狀態會寫「頁面開著，沒在畫」並註明原因。
+- SayGuard 電腦鎖定時（鎖定畫面 LogonUI 在跑），Edge 完全停住：不收資料、不用 CPU，過一陣子連線也會斷，狀態就變「閒置」。
 - 資料流向圖裡通往儀表板的那條線，只有 Edge 真的在畫的時候才會動。
 - 四個 AI 模型那幾列的「筆電 CPU」欄寫「推論在晶片上」，不寫數字：推論在 UGen300 上跑，筆電這邊的前處理和收送算在「影像處理」那一列。模型出錯、關掉或狀態不明時改寫「–」。比 0.005 核心還小的值寫「<0.01」。
 - 「每項工作的運算量」是做一次工作要算的量（例如 16 支攝影機各一張 = 458 GFLOP），不是每秒的量，因為每秒張數不公開。
 - 下方兩張「最近 2 分鐘」的圖，是從頁面打開開始累積的：剛打開時只有右邊一小段，要開滿 2 分鐘才是滿的。
-- 監控停掉、網路斷了或監控程式一直回報錯誤，4 秒後頁面會變暗、線條停止流動，上方出現紅色「自 hh:mm:ss 起沒有收到筆電 2 的資料」（有錯誤訊息會一起寫出來）。
+- 監控停掉、網路斷了或監控程式一直回報錯誤，4 秒後頁面會變暗、線條停止流動，上方出現紅色警告，寫出從幾點起沒收到資料（有錯誤訊息會一起寫出來）。
 - 如果 SayGuard 回報某個 AI 模型不在 UGen300 上，資料流向圖裡那個方塊下方會標「不在 UGEN300」；SayGuard 沒說在哪裡的會標「位置未回報」。這頁不會把沒回報的模型畫成在晶片上。
 
 ## 檔案
@@ -90,4 +90,4 @@ FLOPs 一律算「2 × 乘加次數」，跟 Ultralytics 的 GFLOPs、Hailo 的 
 - `probe_win.py`：Windows 量測（程序、執行緒、GPU 計數器）。
 - `workloads.py`：SayGuard 的知識：哪些模型、跑在哪、運算量多少、哪些數字要藏。只用標準函式庫，測試在 `tests/test_ugen_monitor.py`。
 - `index.html`：網頁（離線、單一檔案）。
-- `open_monitor.cmd`：筆電 2 本機、不用管理員。`start_monitor.cmd`：筆電 2 本機、用管理員。`view_on_laptop1.cmd`：從筆電 1 啟動並觀看。
+- `open_monitor.cmd`：本機、不用管理員。`start_monitor.cmd`：本機、用管理員。`view_on_laptop1.cmd`：從另一台電腦啟動並觀看。

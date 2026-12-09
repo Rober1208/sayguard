@@ -2,10 +2,10 @@ English | [繁體中文](VIDEO_SOURCES.zh-TW.md)
 
 # Demo video sources
 
-On stage, laptop 1 streams the eight hard-hat clips (`cam01` through `cam08`) from the
-[A15 footage package](#demo-footage-package-demo-laptop-1). `scripts/convert_footage.py` builds them
-from [`configs/demo_footage.yaml`](../configs/demo_footage.yaml). In warehouse mode, laptop 2 plays
-synchronized, calibrated camera recordings from its own disk. Both sets of videos are stored outside this repository.
+Hard-hat mode streams eight clips (`cam01` through `cam08`) from the
+[A15 footage package](#demo-footage-package). `scripts/convert_footage.py` builds them
+from [`configs/demo_footage.yaml`](../configs/demo_footage.yaml). Warehouse mode plays
+synchronized, calibrated camera recordings from disk. Both sets of videos are stored outside this repository.
 
 ## Ten Mixkit clips for the hard-hat fallback
 
@@ -31,7 +31,7 @@ and produces a silent 60 s clip at 960 px wide and 10 fps, looping shorter clips
 
 The licence prohibits redistributing the source clips, and Mixkit forbids automated bulk downloads.
 To rebuild A15, download the eight sources in `configs/demo_footage.yaml` by hand, then follow the
-[package instructions](#demo-footage-package-demo-laptop-1). Use the steps below for the ten-clip fallback.
+[package instructions](#demo-footage-package). Use the steps below for the ten-clip fallback.
 
 1. `python scripts/fetch_videos.py list` prints the pages above, the name to save each clip under and the raw folder (`<work dir>/videos/raw`; the work dir is `D:/ugen-work` unless `SAYGUARD_WORK` says otherwise).
 2. Open each page in a browser, click Download and save the video in the raw folder under the name in "Save as", e.g. `mixkit-1442.mp4`. Any resolution works for the fallback.
@@ -52,10 +52,10 @@ warehouses filmed by time-synchronized, calibrated 1080p 30 fps cameras with ove
 with floor plans and ground truth, licensed **CC BY 4.0**
 ([dataset card](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces)). Credit:
 "NVIDIA PhysicalAI-SmartSpaces (MTMC_Tracking_2026), CC BY 4.0"; changes: every 3rd frame kept
-(10 fps), scaled to 1280 px, SayGuard overlays and face pixelation added. In the stage demo
-([`configs/demo.yaml`](../configs/demo.yaml)), laptop 1 streams the 12 cameras of `train/Warehouse_009`, and laptop 2
-plays cameras 0, 5 and 10 of `train/Warehouse_010` from its own disk. `train/Warehouse_010` is a held-out test
-scene: it is played only on the two demo laptops and never used to tune any parameter (decided 12/2).
+(10 fps), scaled to 1280 px, SayGuard overlays and face pixelation added. The demo
+([`configs/demo.yaml`](../configs/demo.yaml)) shows the 12 cameras of `train/Warehouse_009` and
+cameras 0, 5 and 10 of `train/Warehouse_010`. `train/Warehouse_010` is a held-out test
+scene: it is played only in the team's demo and never used to tune any parameter (decided 12/2).
 All SmartSpaces scenes used, including those used to train the detector, are listed in
 [LICENSES.md](LICENSES.md#nvidia-physicalai-smartspaces-scenes-used).
 
@@ -132,13 +132,13 @@ An evaluation scene is prepared with the same two commands and its own path, e.g
 repeats its commands in its header; the evaluation itself is described in
 [SITE_MODE.md](SITE_MODE.md).
 
-## Demo footage package (demo laptop 1)
+## Demo footage package
 
-On the stage, demo laptop 1 plays its eight cameras from recordings (hard-hat mode).
+In hard-hat mode the demo plays its eight cameras from recordings.
 The package is described by
 [`configs/demo_footage.yaml`](../configs/demo_footage.yaml): one entry per camera with its source
-page, licence and credit line. Warehouse mode is not part of it: laptop 2 plays Warehouse_009 from
-its own disk ([`configs/demo_warehouse.yaml`](../configs/demo_warehouse.yaml)). The footage is not in
+page, licence and credit line. Warehouse mode is not part of it: it plays Warehouse_009 from
+disk ([`configs/demo_warehouse.yaml`](../configs/demo_warehouse.yaml)). The footage is not in
 this repository; the converted files are kept in private storage.
 
 | Step | Command | What it does |
@@ -146,7 +146,7 @@ this repository; the converted files are kept in private storage.
 | 1 | `python scripts/convert_footage.py --list` | lists the clips, their formats and whether their source files are on this PC |
 | 2 | `python scripts/footage_check.py <video or folder>` | one contact sheet per video (a frame every 10 s, time stamped) and the loop-seam ratio |
 | 3 | `python scripts/convert_footage.py` | writes `<work dir>/footage/demo/720p_h264/cam01.mp4` ... `cam08.mp4`, the H.265 copies `720p_h265/cam07.mp4` and `cam08.mp4`, and `convert_manifest.json` (which encoder made each file) |
-| 4 | copy `720p_h264/cam01.mp4` ... `cam08.mp4` into `<work dir>/videos/streams/` on laptop 1, and on laptop 2 for the local copies | laptop 1 gives channel N the Nth file of that folder in name order. They replace the files `make_streams.py` writes there (same clips, same order): do not run it again afterwards |
+| 4 | copy `720p_h264/cam01.mp4` ... `cam08.mp4` into `<work dir>/videos/streams/` on the PC that runs the simulated cameras, and on the SayGuard PC for the local copies | the simulated cameras give channel N the Nth file of that folder in name order. They replace the files `make_streams.py` writes there (same clips, same order): do not run it again afterwards |
 
 How the files are made: the end of the cut is crossfaded into its start (`loop.crossfade_s`), so a
 player that starts over does not jump; a cut shorter than `loop.min_loop_s` is repeated until it is
@@ -159,7 +159,7 @@ is made in (720p H.264); a clip's `extra_formats` adds to it, and `--formats` re
 | Rule | Why |
 |---|---|
 | Every clip lists its source page, licence, licence text and credit line | Each clip's licence is audited before it is used; the credits below repeat them |
-| No retained test scene (W010, W013, W015, W018, W019, W022) is in the package; a clip of one would have to say `use: demo-laptops-only` | They may be shown on the two demo laptops only, and nothing may be tuned on them: warehouse mode shows Warehouse_009 instead (#53) |
+| No retained test scene (W010, W013, W015, W018, W019, W022) is in the package; a clip of one would have to say `use: demo-laptops-only` | They may be shown in the team's demo only, and nothing may be tuned on them: warehouse mode shows Warehouse_009 instead (#53) |
 | Mixkit clips are only shown: nothing is calibrated, tuned or measured on them | The Mixkit licence forbids using them to train or improve AI (licence audit of 11/14, #44) |
 | Hard-hat clips are downloaded by hand into `<work dir>/videos/raw` (see "Getting the clips" above) | Mixkit forbids scripted downloads |
 | Every clip carries the caption "Simulated scene: Mixkit stock footage, actors" | The Mixkit licence forbids a false or misleading depiction of the people in the clips: they are actors, and the demo raises "no hard hat" alerts on them (licence audit of 11/14, #44) |
@@ -167,7 +167,7 @@ is made in (720p H.264); a clip's `extra_formats` adds to it, and `--formats` re
 
 ### Credits for the demo footage
 
-Hard-hat mode, eight stock clips, one per camera of laptop 1. Licence: Mixkit Stock Video Free License
+Hard-hat mode, eight stock clips, one per camera. Licence: Mixkit Stock Video Free License
 (<https://mixkit.co/license/#videoFree>). Credit line:
 
 > Not required by the licence. Credit shown anyway: Video by Mixkit (https://mixkit.co), Mixkit Stock Video Free License

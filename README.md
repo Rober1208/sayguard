@@ -10,7 +10,7 @@ No new computer and no GPU server: plug one ASUS UGen300 (about NT$6,390) into t
 
 ![SayGuard dashboard: one laptop watching 16 cameras](docs/img/stage2_dashboard_en.jpg)
 
-<sub>The demo laptop as it ran in the finals. Fifteen warehouse feeds are NVIDIA's public synthetic warehouse videos (CC BY 4.0); the "Hardhat" feed is a live webcam.</sub>
+<sub>Fifteen warehouse feeds are NVIDIA's public synthetic warehouse videos (CC BY 4.0); the "Hardhat" feed is a live webcam.</sub>
 
 ---
 

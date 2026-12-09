@@ -13,7 +13,7 @@ SayGuard 本身：Copyright (C) 2026 逼寶隊，以 GNU AGPL-3.0 授權釋出�
 | Hard Hats v2（19,745 張圖片，類別 `hardhat` / `no-hardhat`） | Roboflow Universe "hard-hats-fhbh5"；Hugging Face 鏡像為 `keremberke/hard-hat-detection` | CC BY 4.0（需標示出處） | 安全帽偵測模型的訓練、驗證與測試（`scripts/prepare_dataset.py` 把類別改名為 `helmet` / `head`）；裁切圖用於警報複核；Hailo INT8 編譯用的校正圖片（不取自測試集） |
 | 工地模式的示範畫面 | Mixkit（見 `docs/VIDEO_SOURCES.zh-TW.md`） | Mixkit Stock Video Free License | 模擬監視器串流；影片**不放**在 repo 裡，需從列出的頁面手動下載（`scripts/fetch_videos.py list` / `check`） |
 | Ultralytics Construction-PPE（1,000 張圖片，12 類，其中有 `vest` / `no_vest`） | [docs.ultralytics.com/datasets/detect/construction-ppe](https://docs.ultralytics.com/datasets/detect/construction-ppe) | CC BY 4.0（需標示出處） | 門口管制：用 `vest` / `no_vest` 框切出軀幹圖（`scripts/build_vest_crops.py`），以 CLIP 影像特徵訓練反光背心探針（`scripts/train_probe.py`）。不放在 repo 裡 |
-| 門口管制的登記名單：登記隊員的照片和人臉特徵 | 隊員同意後由團隊自己拍 | 不分享 | 只放在展示筆電的 `@work/gate`，不放進 repo |
+| 門口管制的登記名單：登記隊員的照片和人臉特徵 | 隊員同意後由團隊自己拍 | 不分享 | 只放在 SayGuard 電腦的 `@work/gate`，不放進 repo |
 | NVIDIA PhysicalAI-SmartSpaces，MTMC_Tracking_2026（合成倉庫：時間同步、已校正的多鏡頭影片，附校正參數、平面圖和 2D/3D 標準答案） | [huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces) | CC BY 4.0（需標示出處） | 倉庫模式的示範畫面、評估，以及倉庫偵測模型的訓練資料；用到的每個場景及用途列在下方。不放在 repo 裡；`scripts/fetch_smartspaces.py` 一次下載一個場景 |
 
 所有儀表板畫面和存檔快照裡的人臉，都在現場打上馬賽克（`sayguard/privacy.py`；目前在 PC 原型上執行，Stage II 改在 UGen300 上）：工地模式遮住偵測到的頭部，倉庫模式遮住每個人員框的上緣區域（人員框下半被畫面或貨架切掉、或人蹲著時，遮得更高）。偵測模型漏掉的人臉不會打上馬賽克，漏掉的比例尚未量測。
@@ -32,7 +32,7 @@ SayGuard 本身：Copyright (C) 2026 逼寶隊，以 GNU AGPL-3.0 授權釋出�
 
 | 場景 | 在 SayGuard 的用途 | 使用內容 |
 |---|---|---|
-| `train/Warehouse_010` | **測試**場景（`configs/warehouse.yaml`）。只在兩台 demo 筆電上播（`configs/demo.yaml` 用它的 3 支攝影機），不拿來調任何參數。不算盲測：追蹤器是看著這個場景開發的，管制區沿用舊的示範設定 | 11 支攝影機的影片、校正參數、平面圖；標準答案只用來評分 |
+| `train/Warehouse_010` | **測試**場景（`configs/warehouse.yaml`）。只在團隊的展示裡播（`configs/demo.yaml` 用它的 3 支攝影機），不拿來調任何參數。不算盲測：追蹤器是看著這個場景開發的，管制區沿用舊的示範設定 | 11 支攝影機的影片、校正參數、平面圖；標準答案只用來評分 |
 | `train/Warehouse_013`、`train/Warehouse_015`、`train/Warehouse_018`、`train/Warehouse_019`、`val/Warehouse_022` | **測試**：偵測模型沒用這些場景訓練過，量測用的參數也不是在這裡決定的；平面圖都和訓練場景不同。W018 和開發警報邏輯用的 W017 是同一棟建築、同一組鏡頭 | 攝影機影片、校正參數、平面圖；標準答案只用來評分 |
 | `train/Warehouse_012` | **驗證** | 攝影機影片、校正參數、平面圖；標準答案只用來評分 |
 | `val/Warehouse_020` | **驗證**：倉庫模式的參數（工人信心門檻、車輛信心門檻、堆高機距離補償、「看得到」的 40 px 高度門檻）只用這個場景決定。和訓練場景 W000-W007 是同一棟建築；有 16 支攝影機，超出 12 支的規格 | 攝影機影片、校正參數、平面圖；標準答案只用來評分 |
@@ -84,7 +84,7 @@ Ultralytics（AGPL-3.0）、FastAPI/Starlette（MIT）、Uvicorn（BSD-3）、Op
 | 自製模型 `helmet_yolov8s.hef`、`helmet_probe.npz` | AGPL-3.0。HEF 源自微調的 YOLOv8s 權重，依 Ultralytics 的授權說明處理。線性探針使用 CLIP（MIT）的影像特徵 | 建置時模型資料夾裡有哪個檔案，就附上哪個。兩個檔案都不放進 git |
 | Inno Setup 6 | Inno Setup License，允許各種用途，也允許散布產生的安裝檔 | 安裝檔含執行階段元件，編譯器只在建置時使用 |
 | HailoRT 5.3.2、UGen300 驅動程式、hailo-ollama | Hailo 授權。EULA 在 HailoRT 安裝目錄的 `copyright\hailo_firmware_eula`，`hailort` wheel 本身沒有附授權文字 | 不隨附。由使用者下載 ASUS 官方套件，SayGuard 安裝程式會核對後執行 |
-| Hailo GenAI HEF（語言和語音模型的晶片版本） | Hailo 授權 | 不隨附，另從 Hailo 官方取得。展示機從事先備妥的隨身碟複製 |
+| Hailo GenAI HEF（語言和語音模型的晶片版本） | Hailo 授權 | 不隨附，另從 Hailo 官方取得 |
 | Qwen2.5-1.5B-Instruct | Apache-2.0（Alibaba Qwen） | 不隨附，第三方清單有標示出處 |
 | Whisper、CLIP ViT-B/32 | MIT（OpenAI） | 不隨附 |
 | YOLO-World v2-S 權重、Ultralytics | AGPL-3.0 | 不隨附 |

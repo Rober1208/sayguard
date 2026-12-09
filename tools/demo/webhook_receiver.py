@@ -31,7 +31,7 @@ import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-DEMO_HOST = "192.0.2.1"        # laptop 1 on the demo cable (docs/DEMO_LAPTOPS.md)
+DEMO_HOST = "192.0.2.1"        # laptop 1 on the demo cable
 DEFAULT_PORT = 9000
 MAX_BODY = 256 * 1024
 KEEP = 100                      # alerts shown
@@ -227,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
         httpd = serve(a.host, a.port, a.secret)
     except OSError as e:
         print(f"Cannot listen on {a.host}:{a.port}: {e}.  Is the cable in and does this laptop have {a.host}? "
-              f"(docs/DEMO_LAPTOPS.md; --host 127.0.0.1 to try it on one PC)", file=sys.stderr)
+              f"(--host 127.0.0.1 to try it on one PC)", file=sys.stderr)
         return 2
     print(f"SayGuard webhook receiver on http://{a.host}:{httpd.server_address[1]}/  "
           f"(SayGuard's webhook URL: http://{a.host}:{httpd.server_address[1]}/sayguard).  Ctrl+C stops it.", flush=True)

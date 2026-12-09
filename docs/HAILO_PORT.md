@@ -107,8 +107,8 @@ with the 0.939 in the README (a different evaluation).
   transcribe a 5-second spoken rule, about 11.3 s to turn it into a rule, and about 48 s for a
   daily report written entirely by the LLM. A rule takes 0.35–0.40 s on average on the PC (at most 0.64 s), so the device is
   slower, but an officer adds a few rules a day and confirms each one anyway. The first spoken rule
-  after a start also loads both models onto the chip, and the cameras pause while they load, so before a
-  demo, speak one throwaway rule on laptop 2 and cancel it after every restart.
+  after a start also loads both models onto the chip, and the cameras pause while they load, so after every
+  restart, speak one throwaway rule and cancel it to warm them up.
 
 ## Stage II port plan (Nov 6 – Dec 4)
 
@@ -129,7 +129,7 @@ with the 0.939 in the README (a different evaluation).
    CPU and how busy the detector keeps the chip. That last one is estimated on the host (batches per
    second times the time of one batched call, which includes the host's own work and the USB
    transfer), so it is an upper bound: HailoRT's monitor gave no reading on Windows. Power is not
-   measured: the host has no meter for the USB board. Demo laptop 2 repeats the test once it is set up.
+   measured: the host has no meter for the USB board.
 
 ## Risks and how we handle them
 

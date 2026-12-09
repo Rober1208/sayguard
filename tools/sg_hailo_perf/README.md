@@ -4,7 +4,7 @@ A small C++ DLL with a plain C entry point around HailoRT's C++ `Device::query_p
 `sayguard/chip_perf.py` can read the UGen300's own utilization (neural-network core, the chip's CPU, the chip's
 memory) through `ctypes`, which lets go of Python's GIL for the whole call.
 
-Why not pyhailort: `Device.control.query_performance_stats` keeps the GIL while the chip measures. On the demo laptop
+Why not pyhailort: `Device.control.query_performance_stats` keeps the GIL while the chip measures. On the test laptop
 (12/5) every Python thread stopped for longer than the sample and the detector's batch took much longer. Through this
 DLL no Python thread waited longer than with no reading at all. HailoRT's C API (5.3 to 5.5) has no performance-stats
 call. The HailoRT docs say "Linux only", but on the UGen300 the call goes to the chip's own system and works on

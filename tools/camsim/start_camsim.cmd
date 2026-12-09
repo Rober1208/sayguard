@@ -1,6 +1,6 @@
 @echo off
 rem Demo laptop 1 (C16, #46): double-click to start mediamtx, the 8 camera streams and the streaming screen.
-rem Closing the window, or the Stop all button, stops everything.  Steps and settings: docs\DEMO_LAPTOPS.md ("Laptop 1").
+rem Closing the window, or the Stop all button, stops everything.  Settings: camsim.env.cmd.example.
 setlocal EnableExtensions
 cd /d "%~dp0\..\.."
 rem the demo settings live in tools\camsim\camsim.env.cmd (copy camsim.env.cmd.example); without it the defaults are used
