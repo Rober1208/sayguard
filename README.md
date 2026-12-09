@@ -2,127 +2,171 @@ English | [繁體中文](README.zh-TW.md)
 
 # SayGuard
 
-**SayGuard checks existing camera feeds for missing hard hats and unsafe proximity to vehicles. Safety officers can add rules by voice.**
+**Warehouses have cameras, but nobody can watch them all day. SayGuard lets the cameras you already own do the watching: a missing hard hat, someone in an area they should not be in, too many people in one zone — it rings within seconds.**
 
-ASUS UGen AI League · Battlefield Lightning · Workplace AI
+Plug one ASUS UGen300 (about NT$6,390) into a laptop you already have, and it watches 16 cameras at once. No new PC, no GPU server, and no video sent to the cloud.
 
-**[Watch the final-round video](https://youtu.be/eridUM5wwdE)** · [Stage I PC demo](https://youtu.be/SH1x9OGXXZQ)
+**[Watch the 3-minute video](https://youtu.be/eridUM5wwdE)**
 
-In Stage II, the detector, CLIP image encoder, Whisper and Qwen share one HailoRT `VDevice` in a single SayGuard process on one ASUS UGen300. [Install and verify](#install-and-verify) · [Public results](#results-from-the-stage-i-prototype)
+![SayGuard dashboard: one laptop watching 16 cameras](docs/img/stage2_dashboard_en.jpg)
 
-![SayGuard dashboard](docs/img/dashboard_en.png)
+<sub>The demo laptop as it ran in the finals. Fifteen warehouse feeds are NVIDIA's public synthetic warehouse videos (CC BY 4.0); the "Hardhat" feed is a live webcam.</sub>
 
-<sub>Stage I hard-hat dashboard on a cloud GPU. The tile rates belong to that recording.</sub>
+---
 
-## The problem
+## How to read this page
 
-Construction sites and warehouses already have cameras, but almost nobody watches them live.
-A missing hard hat or a worker too close to a forklift is usually seen in the recording, after
-something has happened. SayGuard lets the site change its own rules while keeping its cameras and recorder.
+You don't need all of it. Find your role.
 
-## What SayGuard does
+| You are | You want to know | Start with |
+|---|---|---|
+| Owner or plant manager | Is it for me, and what does it cost? | [Who it is for](#is-it-for-you) → [What it costs](#what-it-costs) |
+| Site supervisor or safety officer | How to use it every day | [What you get](#what-you-get) → [Day to day](#day-to-day) |
+| Whoever installs it | How to set it up | [Set up in three steps](#set-up-in-three-steps) |
+| Judge or engineer | How the hardware and software fit | [Who does what](#who-does-what-ugen300-and-laptop) |
 
-- **Hard hats.** A persistent violation creates an alert and snapshot. When a head crop is available, the verifier adds its verdict. Staff can also see unchecked alerts.
-- **Warehouses.** Calibrated cameras share a floor plan. SayGuard combines views of the same worker, counts people in zones and measures distances to vehicles in metres.
-- **Rules and reports.** Speak or type a rule in English or Mandarin. Code checks the model's draft and the officer confirms it. On request, the daily report counts logged events and suggests actions.
-- **Privacy and notifications.** Video is processed on site. The host masks face regions inferred from detections in tiles and snapshots. Browser alarms and zone-based webhooks can notify staff.
+---
 
-![Warehouse mode: eleven cameras on one floor plan](docs/img/warehouse_en.png)
+## Is it for you?
 
-<sub>Stage I view of synthetic Warehouse 010. The finals configuration uses Warehouse 009.</sub>
+SayGuard is built for sites like this:
 
-## How it fits together
+- **You already have cameras.** Any IP camera or recorder that outputs an RTSP stream will do — most models on the market can.
+- **You need to know now.** A missing hard hat or someone walking into the stacking area has to be handled now, not found in the recording afterwards.
+- **You don't want another computer just for AI.** The site has an ordinary laptop or desktop, no GPU server, and no budget for yearly cloud fees.
+- **Small to mid-sized.** One UGen300 watches 16 cameras. More cameras, add another one.
 
-One Windows host and a USB-C UGen300 serve a monitored area while the customer keeps its cameras and recorder.
+Where it fits less well:
+
+- **No cameras yet.** If you are buying cameras anyway, you would usually buy a complete system with its own server, rather than buy cameras for a UGen300.
+- **You want an AI that answers questions or writes long reports all day.** The UGen300 is best at vision and slow at large language models. SayGuard uses a language model only for a moment, when you add a rule.
+
+## What you get
+
+### Alerts within seconds
+
+Every camera is analysed at 10 frames per second. Someone without a hard hat for more than 2 seconds, someone entering an area with a rule on it, too many people in one zone: a red banner appears, the PC rings, and a snapshot of the event is saved.
+
+### Add a rule by saying it
+
+No settings screens to learn. Hold the microphone and say "warn me if more than three people are in the warehouse". SayGuard turns it into a rule card — where, how many, which hours, how many seconds before it rings, how serious — and nothing changes until you press **Enable rule**. English and Mandarin both work, and you can type instead.
+
+<img src="docs/img/spoken_rule_card_zh.png" alt="One sentence becomes a rule card, enabled only after you confirm" width="360">
+
+<sub>Shown in Chinese; the dashboard switches between Chinese and English.</sub>
+
+### A second look before it rings
+
+When someone seems to have no hard hat, SayGuard shows that person's head to the UGen300 once more and asks a single question: is there a hard hat or not? The answer goes on the alert, and alarms it rejects are not counted as violations.
+
+### Entrance check (optional)
+
+Point one camera at the door. SayGuard recognises registered staff and checks for a hard hat and a high-visibility vest: everything there is green; one item missing is yellow; anyone not registered is red and rings.
+
+<img src="docs/img/entrance_check_en.png" alt="An unregistered person at the door: red card and an alarm" width="420">
+
+### Video stays on site
+
+Everything is analysed on your own PC and the UGen300. No internet connection is needed and no video goes to the cloud. Faces are pixelated in the camera tiles and snapshots (except on the entrance camera, which needs to recognise people). Snapshots are kept for 14 days by default, then deleted.
+
+### Status in plain words
+
+Readable without IT knowledge: 16/16 cameras online, UGen300 running, how much disk is left. When something is wrong it tells you what to do, for example "unplug and replug the Type-C cable".
+
+<img src="docs/img/plain_status_zh.png" alt="System status in plain words" width="480">
+
+<sub>Shown in Chinese.</sub>
+
+## What it costs
+
+| Item | Cost |
+|---|---|
+| ASUS UGen300 USB | About NT$6,390, paid once (CoolPC retail price, 2026-12-09) |
+| Computer | Your existing Windows 11 laptop or desktop |
+| Cameras and recorder | Your existing ones |
+| Per camera | About NT$400 (NT$6,390 ÷ 16) |
+| Power | About 2.5 W over USB |
+| SayGuard software | Open source (AGPL-3.0); a commercial licence is being planned |
+
+**Compared with buying a graphics card:** the closest in price, an RTX 3050 6GB, costs NT$8,888 and needs a desktop to go into. Without a desktop on site you also buy a CPU, motherboard, memory, SSD, power supply and case — about NT$28,500 in total (CoolPC prices, 2026-12-09). The UGen300 plugs into the laptop you already have.
+
+## Set up in three steps
+
+1. **Plug in the UGen300.** Use the PC's own USB-C port, not a hub.
+2. **Run the installer.** One file, `SayGuard_Setup.exe`; follow the screens. It first checks the PC (Windows 11, at least 18 GB free), then installs the UGen300 driver. Download the driver from ASUS first (its licence does not let us ship it); the installer checks that it is the right file.
+3. **Add your cameras.** Open the dashboard, set a PIN, then press **Add camera**: pick the brand (Hikvision, Dahua, Uniview, Hanwha, Vivotek and others have templates), enter the address and login, and you are done when the picture appears.
+
+A rule is already on after installation: "Hard hat required on site" (except in the office zone).
+
+The model files for the second look, speech and the language model are not in the installer (again, their licences), so they go into the models folder separately. Without them, detection and alerts still work; spoken rules fall back to a built-in simple parser. The status page says which file is missing and where it goes.
+
+Details: [Installation](docs/INSTALL.md) · [Cameras](docs/CAMERAS.md)
+
+## Day to day
+
+- **At the start of the shift,** open the dashboard. The five cards at the top show how many cameras are online, how many rules are on, how many alerts were confirmed in the last 24 hours, how many false alarms the second look filtered out, and whether the language model is connected.
+- **When an alert comes in,** a red banner appears and the PC rings. Open the alert card for the snapshot, the camera, the rule and the second-look result. Press **Acknowledge** when it is handled.
+- **To add or change a rule,** hold the microphone and say it, or type it. Switch off or delete rules you no longer need under **Active rules**.
+- **Before you leave,** open the **Daily safety report**: where things went wrong most today and what to improve. Every number in it is computed from the alert log; the language model only writes it up in plain words.
+- **To keep settings from being changed,** lock them with the PIN.
+
+## Who does what: UGen300 and laptop
+
+We treat the UGen300 as the laptop's AI add-on: all the heavy computing goes to the UGen300, and the laptop only connects the cameras, applies the rules and shows the dashboard. It loads no AI library such as PyTorch.
+
+| The UGen300 runs | The laptop runs |
+|---|---|
+| Head and hard-hat detection on 16 feeds (YOLOv8s) | Stream decoding, tracking each person |
+| The second look at missing hard hats (CLIP, yes or no only) | Rules, alert log and snapshots |
+| Entrance check: faces and vests (SCRFD, ArcFace, CLIP) | Face pixelation |
+| Speech to text (SenseVoice, which we compiled for the chip ourselves) | The dashboard |
+| Turning a sentence into a rule card (Qwen2.5-1.5B, only when you add a rule) | |
+
+**Why does the language model run only when you add a rule?** The UGen300 computes fast, but it can only read memory so fast. Vision models are small: one set of weights sweeps the whole image again and again, so the compute stays busy. A language model reads its billion-plus parameters from memory for every word it writes, so it waits on memory. We let the UGen300 focus on vision, which is what it does best.
+
+**Why SenseVoice for speech?** The official on-chip Whisper turns some Chinese into question marks, so we switched to SenseVoice and compiled its encoder for the UGen300 ourselves.
 
 ```mermaid
 flowchart LR
-  CAM["IP cameras / NVR<br/>existing RTSP streams"]
-  subgraph HOST["Host mini PC"]
-    DEC["Decode and batch"]
-    TRK["Tracking<br/>warehouse: floor-plan fusion in metres"]
-    RUL["Rule engine<br/>persistence, zones, cooldown"]
-    PRIV["Pixelate detected faces"]
-    LOG[("Alert log and snapshots")]
-    HEAD["Linear yes/no head"]
-    CHK["Rule checker<br/>(code)"]
-    REP["Report numbers<br/>(code)"]
-    UI["Dashboard"]
+  CAM["Existing cameras<br/>RTSP streams"] --> PC
+  subgraph PC["Existing laptop"]
+    DEC["Decode, track"] --> RUL["Rules"] --> UI["Dashboard, alerts, snapshots"]
   end
-  subgraph UGEN["ASUS UGen300 · Hailo-10H"]
-    DET["YOLOv8s for the active mode"]
-    YN["CLIP ViT-B/32 image encoder"]
-    STT["Whisper-Small"]
-    LLM["Qwen2.5-1.5B via HailoRT GenAI"]
+  subgraph UGEN["ASUS UGen300"]
+    DET["Detect heads and hard hats"]
+    CHK["Second look: hard hat or not"]
+    GATE["Entrance: faces, vests"]
+    STT["Speech to text"]
+    LLM["Sentence → rule card"]
   end
-  FILE["Calibrated warehouse recordings"] --> DEC
-  CAM --> DEC --> DET --> TRK --> RUL
-  RUL -- "hard-hat crop" --> YN --> HEAD -- "update verdict" --> LOG
-  RUL --> LOG
-  TRK --> PRIV --> UI
-  LOG --> UI
-  UI -- "spoken rule" --> STT --> LLM -- "typed rule form" --> CHK -- "officer confirms" --> RUL
-  LOG --> REP --> LLM -- "picks issues and vetted fixes" --> UI
+  DEC <--> DET
+  RUL <--> CHK
+  RUL <--> GATE
+  UI -- "hold to talk" --> STT --> LLM -- "enabled only after you confirm" --> RUL
 ```
 
-| Model | How the finals configurations use it |
-|---|---|
-| Fine-tuned YOLOv8s | One HEF per mode. Hard hats use two classes. Warehouses use six at 544×960. HailoRT decodes boxes and performs NMS on the host. |
-| CLIP ViT-B/32 | The chip encodes a hard-hat crop. A 512→2 head on the host scores it. |
-| Whisper-Small and Qwen2.5-1.5B-Instruct | Both run on demand. Whisper transcribes speech. Qwen drafts rules and selects report actions. |
+More: [Hardware integration](docs/HAILO_PORT.md) · [Shared device code](sayguard/chip_session.py)
 
-Warehouse mode skips CLIP. Open-vocabulary YOLO-World needs PyTorch on the PC and is disabled in all three chip profiles. [Shared device code](sayguard/chip_session.py) · [Hardware integration](docs/HAILO_PORT.md)
+## How accurate is it?
 
-## Why it is feasible
+These Stage I results were measured on a PC GPU. Measurements on the UGen300 stay on the test machine and are not published.
 
-- **Cheap hardware.** One UGen300 (NT$6,380 retail, 2.5 W) next to the existing recorder covers a
-  site area of up to 12 cameras (our coverage spec; the warehouse-mode load on the chip is measured
-  in Stage II); larger sites add a box per area.
-- **A port, not a rebuild.** The networks were chosen because Hailo-10H builds already exist.
-  Stage II moved the detectors, the CLIP image encoder, Whisper and Qwen2.5 onto the UGen300; the
-  host keeps decoding, the yes/no head and the dashboard.
-- **A clear business model.** One box per site area, sold and installed through
-  CCTV installers to contractors, factories and warehouses that already own cameras.
+- **Hard-hat detection:** 0.939 mAP50 on 2,001 test images.
+- **Second look:** 95.3% correct on 193 labelled head crops.
+- **Spoken rules:** with synthetic voices and site noise, 90% of recordings produced exactly the right rule.
 
-## Results from the Stage I prototype
+Methods and more results: [Evaluation methods and limitations](docs/results/README.md)
 
-These Stage I runs used a PC GPU, a cloud GPU for the speech test, and Hailo's emulator.
+## Current limits
 
-| Evaluation | Result |
-|---|---|
-| Hard hats, PC GPU | **0.939 mAP50** on 2,001 test images. [Detector results](docs/results/detector_metrics.json) |
-| Hard-hat double-check, PC GPU | **95.3%** correct on 193 labelled head crops, with a mean of **15.2 ms per crop**. [Probe results](docs/results/probe_train.json) |
-| Hard-hat spoken rules, cloud GPU | The system produced the correct rule for **90%** of recordings with synthetic voices and site noise. [Speech evaluation](docs/results/rule_parsing_spoken.json) |
-| Warehouse detector, Hailo emulator | **0.9512 INT8 / 0.9475 float mAP50** on 200 validation frames at 544×960, with identical post-processing. [Matched evaluation](docs/results/site_r544_same_nms.json) |
-| Forklift proximity, six synthetic test warehouses | After two alert-logic fixes, 56/61 events were covered, including repeats during cooldown. 25/61 had their own alert. The frozen run covered 54/61. [Results and protocol](docs/results/README.md#test-scenes-alerts-by-zone-kind) |
+- The detector was trained on public hard-hat photos and finds heads and hard hats, so warehouse tiles box heads, not whole people.
+- We have run 16 cameras on one UGen300; more cameras need another one.
+- The warehouse demo videos are synthetic. Real accuracy has to be checked at the customer's site.
+- Face pixelation follows the detected heads; a face that is not detected is not covered.
+- The face models used for the entrance check (InsightFace weights) are for non-commercial research only. The commercial version will switch to licensed models, and the detector's commercial licence will be handled at the same time.
 
-The Stage II load test drives the service with H.265 streams and spoken rules. Supply footage cleared for measurement with `--videos` and a recording with `--speech`. The device measurements stay on the test machine. [Hardware test harness](scripts/load_test.py)
+---
 
-## Limits
+SayGuard is licensed under the [GNU AGPL-3.0](LICENSE). Hard Hats v2 and NVIDIA PhysicalAI-SmartSpaces use CC BY 4.0. The Stage I construction-site demo footage is Mixkit free clips and is not redistributed. Hailo runtime and GenAI files are obtained separately under their own terms. [Data and model licences](docs/LICENSES.md) · [Installer notices](installer/THIRD_PARTY_NOTICES.txt) · [Footage credits](docs/VIDEO_SOURCES.md)
 
-- Warehouse evaluation used synthetic footage. The detector missed most forklifts in two scenes. Worker IDs can change. Each installation needs calibrated cameras and a floor plan.
-- Twelve warehouse views describe the demo layout. Capacity at another site depends on its streams and host.
-- Speech tests used synthetic voices. Model loading and speech transcription can pause the camera view. Faces missed by the detector can remain visible.
-
-## Install and verify
-
-1. On Windows 11 x64, plug the UGen300 directly into USB-C. Run `SayGuard_Setup_<version>.exe` as administrator and select the official ASUS HailoRT 5.3.2 driver package. To build the installer, run `installer\build.ps1` on Windows with Python, pip and Inno Setup 6. [Installation](docs/INSTALL.md) · [Firmware check](docs/UGEN300.md)
-2. The source checkout omits model weights and footage. For a prepared kit at `E:\sayguard`, run `E:\sayguard\provision_laptop2.ps1 -Stick E:\sayguard -Step Models` after installing. In `%ProgramData%\SayGuard\models`, use the detector and CLIP HEFs and the chip-trained `helmet_probe_hailo.npz` installed as `helmet_probe.npz`. Place the matching Whisper and Qwen HEFs in its `genai` subfolder. [Model inventory and sources](docs/DEMO_LAPTOPS.md)
-3. Open `http://127.0.0.1:8000` on the host. A fresh install has no cameras. Set a PIN, test and add an RTSP camera in the wizard, then check its tile and the detector in Status. [Product config](configs/product.yaml)
-4. In the English dashboard, speak “Alert me if anyone is without a hard hat for more than 5 seconds.” **LLM + checker** on the confirmation card identifies the model path. **Rule extractor** identifies the fallback. Confirm the rule. To verify alerting, choose a condition visible on the feed and inspect the resulting event and snapshot.
-
-**Finals setup.** Laptop 1 serves recordings as RTSP cameras. Laptop 2 runs SayGuard and the UGen300. Hard-hat mode opens four network channels. Warehouse mode reads 12 synchronized recordings on laptop 2. Warehouse 009 has no forklift in view, so demonstrate a zone-entry rule there. The provisioning tool switches profiles. [Hard-hat config](configs/demo_helmet.yaml) · [Warehouse config](configs/demo_warehouse.yaml) · [Demo checklist](docs/DEMO_CHECKLIST.md)
-
-**Source checkout.** For a standalone run, install the matching HailoRT Python wheel and `requirements-hailo.txt`. Put FFmpeg on `PATH` and the models under `SAYGUARD_WORK`. With the device free, run this command from the repository root.
-
-```powershell
-python -m sayguard serve --config configs/product.yaml
-```
-
-Without hardware, install `requirements-hailo.txt` and run `python -m pytest -q tests/test_config_demo.py tests/test_chip_session.py` to check profile wiring and device sharing with a simulated runtime.
-
-## Further reading
-
-[PC setup and HEF builds](docs/SETUP.md) · [Warehouse calibration and tracking](docs/SITE_MODE.md) · [Evaluation methods and limitations](docs/results/README.md)
-
-SayGuard is licensed under the [GNU AGPL-3.0](LICENSE). Hard Hats v2 and NVIDIA PhysicalAI-SmartSpaces use CC BY 4.0. The construction-site demo footage is Mixkit free clips, not redistributed; the dashboard screenshots show frames of them under the Mixkit licence. Hailo runtime and GenAI files are obtained separately under their own terms. [Data and model licences](docs/LICENSES.md) · [Installer notices](installer/THIRD_PARTY_NOTICES.txt) · [Footage credits](docs/VIDEO_SOURCES.md)
+ASUS UGen AI League · Battlefield Lightning · Workplace AI
