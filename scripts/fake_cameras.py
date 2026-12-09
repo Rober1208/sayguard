@@ -4,7 +4,7 @@ mediamtx serves RTSP; one FFmpeg process per channel publishes into it.  The
 paths copy the brand templates of SayGuard's camera dialog, so the dialog can
 connect with its presets.  Used on the development PC, on the test bench and on
 demo laptop 1 (it streams to laptop 2).  Neither mediamtx nor FFmpeg ships in the
-SayGuard installer.  Usage and the status fields: docs/CAMERAS.md.
+SayGuard installer.  Usage and the status fields: docs/CAMERA_SIMULATOR.md.
 
     python scripts/fake_cameras.py --brand hikvision --channels 4 --codec h265
     python scripts/fake_cameras.py --channels 8 --user admin --password demo-pass
@@ -29,7 +29,7 @@ Two encode modes:
 
 Brands whose URLs mediamtx cannot serve as path names (a query string, '=' or
 '&', or one fixed path per device) go through a small RTSP proxy in this process
-that rewrites the request URL; see docs/CAMERAS.md for which brands and why.
+that rewrites the request URL; see docs/CAMERA_SIMULATOR.md for which brands and why.
 """
 from __future__ import annotations
 
@@ -158,7 +158,7 @@ def find_tool(name: str, flag: str | None = None) -> Path:
         return p
     raise FakeCamError(
         f"{name} not found: pass --{name}, set {env_name}, put it on PATH, or unpack it to {p}. "
-        "Downloads: docs/CAMERAS.md")
+        "Downloads: docs/CAMERA_SIMULATOR.md")
 
 
 def _has_console() -> bool:
@@ -1625,7 +1625,7 @@ class Supervisor:
             except OSError:
                 if final:
                     time.sleep(0.1)
-        if final:            # gave up: readers judge by updated_unix (docs/CAMERAS.md section 6)
+        if final:            # gave up: readers judge by updated_unix (docs/CAMERA_SIMULATOR.md section 6)
             try:
                 tmp.unlink(missing_ok=True)
             except OSError:
@@ -1821,7 +1821,7 @@ def default_font() -> str | None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Fake IP cameras / NVR over RTSP (mediamtx + FFmpeg). See docs/CAMERAS.md.")
+    p = argparse.ArgumentParser(description="Fake IP cameras / NVR over RTSP (mediamtx + FFmpeg). See docs/CAMERA_SIMULATOR.md.")
     g = p.add_argument_group("control a running instance")
     one = g.add_mutually_exclusive_group()     # "--stop cam1 --start cam2" used to stop cam1 only
     one.add_argument("--stop", metavar="CAMS", help="stop channels: cam3, cam1,cam2 or all")
@@ -1934,7 +1934,7 @@ def settings_from_args(a: argparse.Namespace) -> Settings:
         if encoders[c] not in available:
             raise FakeCamError(
                 f"{ffmpeg} has no {encoders[c]} encoder. The bench needs an FFmpeg build with libx264/libx265 "
-                f"(docs/CAMERAS.md), or name another encoder with --encoder-{c}")
+                f"(docs/CAMERA_SIMULATOR.md), or name another encoder with --encoder-{c}")
     font = a.font or default_font()
     if a.font and not os.path.isfile(a.font):
         raise FakeCamError(f"--font {a.font}: no such file")

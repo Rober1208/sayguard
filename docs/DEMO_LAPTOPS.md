@@ -9,7 +9,7 @@ and shows what it is sending; laptop 2 runs SayGuard with the UGen300. This page
 
 Laptop 1 sends 13 camera streams (12 Warehouse_009 recordings and the webcam) to laptop 2 and shows them, so the judges see at a glance that the pictures
 SayGuard works on are really streams from another PC. It runs B2's `scripts/fake_cameras.py` (mediamtx plus
-one FFmpeg per camera, docs/CAMERAS.md) and the screen on top of it, `tools/camsim/camsim.py` (C16, #46).
+one FFmpeg per camera, docs/CAMERA_SIMULATOR.md) and the screen on top of it, `tools/camsim/camsim.py` (C16, #46).
 Nothing here goes into the SayGuard installer.
 
 ### What the screen shows
@@ -34,7 +34,7 @@ Nothing here goes into the SayGuard installer.
    `pyyaml` is needed to start at all, because `scripts/fake_cameras.py` reads the SayGuard settings).
    **Set the work folder:** `setx SAYGUARD_WORK C:\sayguard-work` (any folder on a drive this laptop has), then open a new terminal or
    sign out and in. Without it the default is `D:/ugen-work`, and most laptops have no D: drive.
-2. **The tools**, as docs/CAMERAS.md section 1 says: `mediamtx.exe` in `<SAYGUARD_WORK>\tools\mediamtx\` and an FFmpeg
+2. **The tools**, as docs/CAMERA_SIMULATOR.md section 1 says: `mediamtx.exe` in `<SAYGUARD_WORK>\tools\mediamtx\` and an FFmpeg
    with libx264 and libx265 in `<SAYGUARD_WORK>\tools\ffmpeg\bin\`. They stay on this laptop only: they are not part of
    the installer, and the licence list (C11, #57) names them as demo-laptop tools.
 3. **The pictures:** the recordings in `<SAYGUARD_WORK>\videos\streams\` (where `scripts/make_streams.py` puts them; the folder or the

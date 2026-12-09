@@ -79,7 +79,7 @@ def test_nvr_channel_number_is_used(brand, sub_url):
 @pytest.mark.parametrize("channel", [1, 2, 9, 10, 16, 17, 32, 64])
 def test_hikvision_stream_id_is_channel_times_100_plus_stream_type(channel):
     """Hikvision's ISAPI guide: ID = channel No. x 100 + stream type (1 main, 2 sub), so channel 16's main stream is
-    1601; on a recorder with 16 analog inputs the IP channels are 17-32 (docs/CAMERAS.md section 11)."""
+    1601; on a recorder with 16 analog inputs the IP channels are 17-32 (docs/CAMERA_SIMULATOR.md section 11)."""
     for stream, kind in (("sub", 2), ("main", 1)):
         url = build_rtsp_url("hikvision", IP, 554, "admin", "pw", channel=channel, stream=stream)
         assert urlsplit(url).path == f"/Streaming/Channels/{channel * 100 + kind}"

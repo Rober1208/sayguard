@@ -53,7 +53,7 @@ LOOPBACK = ("127.0.0.1", "::1", "localhost")
 
 # ----------------------------------------------------------------------------------------- talking to fake_cameras
 class Control:
-    """B2's control API (docs/CAMERAS.md section 6), on 127.0.0.1."""
+    """B2's control API (docs/CAMERA_SIMULATOR.md section 6), on 127.0.0.1."""
 
     def __init__(self, port: int = CONTROL_PORT, timeout: float = 5.0):
         self.base = f"http://127.0.0.1:{port}"

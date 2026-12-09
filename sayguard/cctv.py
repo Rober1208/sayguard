@@ -41,7 +41,7 @@ class FieldError(ValueError):
         super().__init__(zh)
         self.code, self.english = code, en
 
-# Hikvision and Dahua were checked against the vendors' own documents (B11, #38; the links are in docs/CAMERAS.md
+# Hikvision and Dahua were checked against the vendors' own documents (B11, #38; the links are in docs/CAMERA_SIMULATOR.md
 # section 12), with the fake cameras, not with a real device:
 # - Hikvision: /Streaming/Channels/<ID>, ID = channel x 100 + stream type (1 main, 2 sub); on a recorder with analog
 #   inputs the IP channels are numbered after the last analog one.
