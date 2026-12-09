@@ -2,8 +2,8 @@ English | [繁體中文](INSTALL.zh-TW.md)
 
 # Installing on a customer's PC
 
-This guide covers the SayGuard installer on Windows 11 x64, its pre-install checks and service test,
-reinstallation and removal, and the ASUS UGen300 driver and HailoRT.
+This page covers SayGuard on Windows 11: the pre-install check, reinstalling and uninstalling, the service test, and how
+the UGen300 driver and HailoRT are installed.
 
 ## The installer, step by step
 
@@ -48,51 +48,61 @@ minutes. That laptop had no UGen300 plugged in, so the note in step 2 says "No U
 
 The sections below explain what each step does and how the driver is checked.
 
-## Reinstall, upgrade and uninstall (the SayGuard installer)
+## Pre-install check
 
-- **Reinstall or upgrade:** run the new setup over the old one (same AppId). It stops the service, replaces the program
-  files and starts the service again. `%ProgramData%\SayGuard` is not touched: the cameras (`local.yaml`), rules, alerts,
-  snapshots, PIN and sessions stay.
-- **Uninstall** (Settings > Apps, or the Start-menu shortcut): stops and removes the service, removes the firewall rule, the
-  program folder, the shortcuts and the `OLLAMA_HOST` value the installer set. It then asks whether to delete the data folder
-  too; **the default answer is Yes (delete)**, because the folder holds the alert pictures (they show people) and the camera
-  settings (with encrypted passwords). A silent uninstall (`/VERYSILENT`) deletes it too; add `/KEEPDATA` to keep it.
-- **Kept on purpose:** the ASUS UGen300 driver and HailoRT, because other software may use them. To remove them: Settings >
-  Apps > HailoRT > Uninstall, then in an administrator prompt `pnputil /enum-drivers`, find the one published by Hailo and run
-  `pnputil /delete-driver <oemNN.inf> /uninstall`. The copy of the HailoRT installer in `%ProgramData%\SayGuard-HailoRT`
-  stays as well, with HailoRT.
+The installer runs `installer/precheck.ps1` at the very start, before anything is installed; it needs no Python.
 
-## Pre-install check (the SayGuard installer)
+- The PC must run 64-bit Windows 11, and the system drive needs at least 18 GB free. If either is not met, the installer
+  says why and stops. The space allows for about 0.9 GB of alert snapshots a day kept for 14 days, plus the program and
+  models. The number of days is `retention_days` in `configs/product.yaml`.
+- It **only warns** about less than 8 GB of memory, another HailoRT version already installed, no UGen300 found, or a
+  chip still in Loader mode. The installer always reminds you to plug the UGen300 into a USB-C port on the PC itself.
+  Check for yourself that there is no hub in between: the program cannot detect this and never reports it as passed.
+- With `/VERYSILENT`, a finding that must stop the install ends it with exit code 1; add `/LOG` to see the reason in the
+  log file. You can also run it by hand: `powershell -NoProfile -ExecutionPolicy Bypass -File installer\precheck.ps1`.
 
-`installer/precheck.ps1` runs on the installer's first page, before anything is changed, and needs no Python.
-It stops the install, saying why in plain words, when the PC is not Windows 11 64-bit, or when the system drive has less than
-18 GB free (14 days of alert pictures at 0.9 GB a day, plus the program and models; the 14 days are `retention_days` in
-`configs/product.yaml`). It only warns about less than 8 GB of RAM, another HailoRT version, a UGen300 that is missing or
-still in Loader mode. It always reminds the owner to plug the UGen300 into a USB-C port on the PC itself, not through a hub;
-SayGuard does not detect the port or a hub, so it never reports that check as passed. With `/VERYSILENT` a fatal finding ends
-the setup with exit code 1 and the reason is in the `/LOG` file. Run it by hand:
-`powershell -NoProfile -ExecutionPolicy Bypass -File installer\precheck.ps1`.
+## Reinstall, upgrade and uninstall
 
-## Does SayGuard work as a service? (C3, #54)
+- **To reinstall or upgrade,** run a setup with the same `AppId` over the old one. It stops the service, replaces the
+  program files and starts the service again. The camera settings (`local.yaml`), rules, alerts, snapshots, PIN and login
+  sessions in `%ProgramData%\SayGuard` are all kept.
+- **To uninstall,** use Windows Settings > Apps or the Start-menu shortcut. The uninstaller stops and removes the service,
+  and removes the firewall rule, the program folder, the shortcuts and the `OLLAMA_HOST` value the installer added. It then
+  asks whether to delete `%ProgramData%\SayGuard`; **the default is Yes (delete)**, because the folder holds alert
+  snapshots that show people and the camera settings with encrypted passwords. Choose No to keep it. A silent uninstall
+  (`/VERYSILENT`) deletes the data too; add `/KEEPDATA` to keep it.
+- Other programs may still use the ASUS UGen300 driver and HailoRT, so uninstalling SayGuard keeps both, along with the
+  MSI copy in `%ProgramData%\SayGuard-HailoRT`. To remove the driver as well, first uninstall HailoRT in Settings > Apps,
+  then run `pnputil /enum-drivers` from an administrator command prompt. If a UGen300 driver whose original name is
+  `hailokm_usb.inf` is still listed, run `pnputil /delete-driver oemNN.inf /uninstall` with `oemNN.inf` replaced by that
+  entry's published name.
 
-`installer/test_service.ps1` answers it on a PC where SayGuard is installed. Run it in an administrator PowerShell with the UGen300
-plugged in and free (no other program using it) and one RTSP camera on the air (simulated cameras will do, see [CAMERA_SIMULATOR.md](CAMERA_SIMULATOR.md))
-that SayGuard already has in its settings:
-`powershell -NoProfile -ExecutionPolicy Bypass -File installer\test_service.ps1 -Log C:\temp\c3.txt`.
-It registers the service if it is not there, starts it, and prints PASS, FAIL or SKIP for: the service answers; it is LocalSystem in
-Session 0; `detector_state.code` is `ok`; at least one camera is online; the events database in `%ProgramData%\SayGuard\state-product`
-has content. Then it stops the service and runs `hailortcli scan` to see that another program gets the chip, and removes the service
-if it registered it. A service that was already registered (the one the SayGuard installer registers) is left stopped, never removed:
-start it again with `Start-Service sayguard`. Do not add `-Remove` on a PC that has the installed SayGuard: it deletes that service too.
-If the service account cannot work, the answer is not "fix the script" but the fallback in #54: start SayGuard at sign-in with the
-task scheduler and set the PC to sign in by itself. `-DryRun` only prints the plan.
+## Testing the Windows service (C3, #54)
+
+On a PC where SayGuard is installed, plug in the UGen300 and keep at least one RTSP camera in the settings sending video
+(simulated cameras will do, see [CAMERA_SIMULATOR.md](CAMERA_SIMULATOR.md)). Make sure no other program is using the
+chip. Open an administrator PowerShell in the project folder and run the command below (`C:\temp` must exist).
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File installer\test_service.ps1 -Log C:\temp\c3.txt
+```
+
+The script starts the service, registering it first if needed, then prints `PASS`, `FAIL` or `SKIP` for each check: the
+service answers `/api/state`, runs as Local System in Session 0, `detector_state.code` is `ok`, at least one camera is
+online, and `%ProgramData%\SayGuard\state-product\events.db` exists and has content. Then it stops the service and uses
+`hailortcli scan` to check that other programs can find the chip.
+
+The script removes a service it registered itself. A service that was already there is left stopped; start it again
+with `Start-Service sayguard` afterwards. **Do not add `-Remove` on a PC with SayGuard installed**: it deletes that
+service too. `-DryRun` only lists the steps. If SayGuard cannot run as a service, the fallback in #54 is to have the PC
+sign in by itself and start SayGuard at sign-in with the task scheduler.
 
 ## UGen300 driver and HailoRT
 
 The driver is not ours to redistribute, so the SayGuard installer does not contain it. The owner downloads ASUS's
 package, and we check it is the file we tested before installing it.
 
-### The package
+### The download
 
 From the [ASUS UGen300 support page](https://www.asus.com/motherboards-components/ai-accelerator/ugen/ugen300-usb-8g/helpdesk_download?model2Name=UGen300-USB-8G),
 Windows 11 64-bit, "Driver Package", version 5.3.2, dated 2026/05/18 on the page (checked 2026-11-16):
@@ -118,7 +128,7 @@ From a 64-bit administrator PowerShell at the desktop:
 powershell -ExecutionPolicy Bypass -File installer\driver\install_driver.ps1 -Path <the ASUS zip or the MSI>
 ```
 
-`install_driver.ps1` is a prototype of what the SayGuard installer will do. It:
+The installer's driver step calls `install_driver.ps1`; run by hand, the same script takes the same steps:
 
 1. checks the SHA-256 and the signature;
 2. stops if HailoRT 5.3.2 and the USB driver 5.3.2.0 are already there, and refuses to touch another HailoRT version.
@@ -135,7 +145,8 @@ powershell -ExecutionPolicy Bypass -File installer\driver\install_driver.ps1 -Pa
 4. keeps a copy of the MSI in `C:\ProgramData\SayGuard-HailoRT\`: Windows Installer remembers where the MSI was
    installed from and needs it again to repair HailoRT, so this copy must stay. It is not in `C:\ProgramData\SayGuard\`
    because that folder is the SayGuard data folder (`SAYGUARD_WORK`, [INTERFACES.md](INTERFACES.md)), which the
-   SayGuard uninstaller deletes; the SayGuard uninstaller should keep `SayGuard-HailoRT` while HailoRT is installed.
+   SayGuard uninstaller deletes by default (the owner can choose to keep it). The MSI copy in `SayGuard-HailoRT`
+   stays for HailoRT.
    The folder is handled like the data folder, except that Users may read it (it only holds the public MSI): if it
    exists and it or anything in it is owned by or can be changed by someone other than Administrators and SYSTEM, is a
    link, or cannot be read, it is renamed to `SayGuard-HailoRT.untrusted-<time>`; a new
@@ -199,7 +210,8 @@ Things to tell the owner:
 - The script must run in 64-bit PowerShell; in 32-bit PowerShell it stops with exit code 1. `installer/sayguard.iss`
   uses Inno Setup's 64-bit install mode (`ArchitecturesInstallIn64BitMode`), in which
   `{sys}\WindowsPowerShell\v1.0\powershell.exe` would start the 64-bit PowerShell; only a 32-bit installer needs
-  `%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe`.
+  `%SystemRoot%\Sysnative\WindowsPowerShell\v1.0\powershell.exe`. The tests below were run before the driver script was
+  built into the installer.
 - Closing the window while the script runs leaves its temporary folder in `%TEMP%`; the next run removes it.
 
 Why the script asks first instead of just running the MSI: a plain `msiexec /i … /qn` also shows the prompt (1a below)
@@ -274,7 +286,7 @@ the device present. The script keeps the delete step because that order worked o
 hardware. With a board attached, `/delete-driver /uninstall` also takes the driver off the device until the MSI puts it
 back, and it may ask for a restart (the script then exits 3010).
 
-### Detecting an installed HailoRT
+### How to tell HailoRT is installed
 
 - Uninstall entry: `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{8B45A73A-813F-5FEC-A362-F761623E2CA2}`,
   `DisplayName` `HailoRT`, `DisplayVersion` `5.3.2`, `InstallLocation` `C:\Program Files\HailoRT\`.
@@ -287,7 +299,7 @@ back, and it may ask for a restart (the script then exits 3010).
   restart without a board it was stopped.
 - `HKLM\SOFTWARE\Hailo\HailoRT` only holds GStreamer plug-in settings, no version.
 
-### Does `ADDLOCAL=ALL` start hailo-ollama?
+### Does `ADDLOCAL=ALL` start hailo-ollama by itself?
 
 **No, at least without a UGen300 attached.** After the install and after a restart there was no hailo-ollama
 service, scheduled task, Run entry or Startup shortcut, no hailo-ollama process, and nothing listening on port 8000 or
@@ -298,10 +310,9 @@ its log: `Using 'OLLAMA_HOST' server connection: 0.0.0.0:8000`). The MSI does no
 `C:\Program Files\HailoRT\bin\hailo-ollama.exe` by hand for 8 seconds and looked at `Get-NetTCPConnection -State Listen`
 and `Get-NetFirewallRule`. Windows Firewall asked whether to allow hailo-ollama ("publisher: unknown") on public and
 private networks; while that question was still open, Windows had already added two inbound **Block** rules for it
-(TCP and UDP, public profile). So whatever starts hailo-ollama has to set `OLLAMA_HOST=127.0.0.1:<port>`, with a port
-other than 8000: the SayGuard dashboard uses `127.0.0.1:8000` (`installer/sayguard.iss`), and an unconfigured
-hailo-ollama would take the same port. SayGuard uses HailoRT GenAI in its own process. The installer
-sets `OLLAMA_HOST` to `127.0.0.1:11434` if the machine has no value for it. The MSI check above was run without a board.
+(TCP and UDP, public profile). SayGuard uses HailoRT GenAI directly. The installer sets `OLLAMA_HOST` to
+`127.0.0.1:11434` only when the system has no value for it. The auto-start check above was run without the chip
+plugged in.
 
 ### Trusting Hailo in advance (recorded, not used)
 
