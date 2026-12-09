@@ -4,6 +4,42 @@
 
 這一頁說明 SayGuard 在 Windows 11 上的安裝前檢查、重裝與解除安裝、服務測試，以及 UGen300 驅動程式和 HailoRT 的安裝方式。
 
+## 安裝畫面，一步一步
+
+下面的截圖錄自一台還沒裝過 SayGuard 的 Windows 11 筆電，從隨身碟開始裝，整個過程大約 3 分鐘。錄影時那台電腦沒有接 UGen300，所以第 2 步的提醒寫著「No UGen300 was found」。
+
+1. **準備兩個檔案**：SayGuard 安裝檔，和從 ASUS 官網下載的 UGen300 驅動程式（zip 檔，不用解壓縮）。放在隨身碟或電腦裡都可以。
+
+   ![隨身碟裡的驅動程式 zip 和 SayGuard 安裝檔](img/install/install_01_usb.png)
+
+2. **執行 `SayGuard_Setup_<版本>.exe`。** 一開始會先提醒：UGen300 要用 USB-C 線直接插在電腦本身的孔，不要經過集線器。還沒接 UGen300 也可以先裝，之後再插。
+
+   ![安裝前的提醒](img/install/install_02_before.png)
+
+3. **同意授權條款、選安裝位置**，照預設按 Next。
+
+4. **選 UGen300 的驅動程式。** 還沒下載的話，按「Open the ASUS download page」到 ASUS 官網，在 Driver 底下下載 Windows 11 的版本；再按「Browse...」選剛下載的 zip。安裝檔會核對檔案是不是正確的版本。
+
+   ![選擇從 ASUS 下載的驅動程式](img/install/install_03_driver.png)
+
+5. **先看一下提醒**：等一下 Windows 會問你要不要信任 Hailo（UGen300 晶片的製造商）。
+
+   ![Windows 等一下會問你一個問題](img/install/install_04_windows_will_ask.png)
+
+6. **勾「永遠信任來自 Hailo Technologies LTD 的軟體」，按「安裝」。** 這個視窗有時會跑到安裝畫面後面，找不到就看一下工作列。按「不要安裝」的話晶片不能用，但之後可以重跑安裝檔。
+
+   ![Windows 安全性：信任 Hailo 並安裝](img/install/install_05_trust_hailo.png)
+
+7. **等進度條跑完。**
+
+   ![正在安裝 UGen300 的驅動程式](img/install/install_06_progress.png)
+
+8. **設定 PIN。** 裝好後瀏覽器會自動打開 SayGuard（桌面也會多一個「SayGuard Dashboard」捷徑），第一次會跳出設定精靈。先設一組 6 到 12 位數的管理員 PIN，之後改規則、加攝影機都要用它登入；接著照精靈加入攝影機、選安全模式、設規則和警報音。
+
+   ![設定精靈第一步：設定管理員 PIN](img/install/install_07_wizard_pin.png)
+
+每一步背後在做什麼、驅動程式怎麼核對，見下面各節。
+
 ## 安裝前檢查
 
 安裝程式一開始就會執行 `installer/precheck.ps1`，這時還沒安裝任何程式，也不需要 Python。
