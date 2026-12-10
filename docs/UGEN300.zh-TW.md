@@ -99,7 +99,7 @@ python scripts/load_test.py --cams 4,8 --videos "@work/measurement/hardhat" --sp
 
 `configs/product.yaml` 和兩份展示設定（`demo_helmet.yaml`、`demo_warehouse.yaml`）把用到的模型都放在晶片上，而且在同一個程序裡：偵測（`detector.backend: hailo`）、複核（`verifier.backend: clip_hailo`；倉儲模式沒有安全帽規則，也沒有複核）、語音（`asr.backend: hailo`）和語言模型（`llm.backend: hailo`）。只有開放詞彙物件（YOLO-World）還需要 PyTorch，所以這幾份設定把它關掉。倉庫偵測模型請用 `configs/warehouse.yaml` 和 `hailo/eval_chip.py site`。Python 環境和 HEF 見 [SETUP.zh-TW.md](SETUP.zh-TW.md)。
 
-`scripts/load_test.py` 會開 N 支模擬的 H.265 攝影機（`scripts/fake_cameras.py`），用一份設定（預設 `configs/demo_helmet.yaml`）讓 SayGuard 處理這些畫面，跑的期間把每個 `--speech` 錄音當成口述規則送出，最後把每支鏡頭的每秒張數、警報和複核的延遲、主機 CPU，以及偵測讓晶片忙到什麼程度，寫到 `@work/results/load_test`。晶片忙碌程度是在主機上估算的：每秒批次數乘上一次批次呼叫的時間，這段時間也包含主機自己的處理和 USB 傳輸，所以是上限（HailoRT 的監看功能 `HAILO_MONITOR=1` 在 Windows 上沒有輸出）。這些是在晶片上量的數字，所以只留在測試機上，不放進 repo。要改任何設定值就用 `--set`，例如 `--set verifier.probe=<檔案>`。
+`scripts/load_test.py` 會開 N 支模擬的 H.265 攝影機（`scripts/fake_cameras.py`），用一份設定（預設 `configs/demo_helmet.yaml`）讓 SayGuard 處理這些畫面，跑的期間把每個 `--speech` 錄音當成口述規則送出，最後把每支鏡頭的每秒張數、警報和複核的延遲、主機 CPU，以及偵測讓晶片忙到什麼程度，寫到 `@work/results/load_test`。晶片忙碌程度是在主機上估算的：每秒批次數乘上一次批次呼叫的時間，這段時間也包含主機自己的處理和 USB 傳輸，所以是上限（HailoRT 的監看功能 `HAILO_MONITOR=1` 在 Windows 上沒有輸出）。已公開的測試紀錄在 [`docs/results/device/`](results/device/)。要改任何設定值就用 `--set`，例如 `--set verifier.probe=<檔案>`。
 
 ## 官方資源
 

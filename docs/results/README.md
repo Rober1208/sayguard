@@ -458,7 +458,7 @@ holds 80, so the compiler splits it into contexts that the chip runs in turn for
 | 544×960 | 4 | 18.1 MB | 36.3 GOPs | 112 min |
 
 Hailo's profiler gives no throughput for these multi-context builds without device measurements.
-The compile times above measure the builds. Device throughput stays on the test machine.
+The compile times above measure the builds. Device throughput: [JUDGES.md](../JUDGES.md#measured-on-the-ugen300).
 
 The hard-hat detector was re-scored the same way: the PC prototype's float ONNX gives 0.8927,
 exactly the Hailo float graph, so the gap between 0.939 and 0.8927 comes from the evaluation (the
@@ -477,7 +477,7 @@ Source: `hailo_int8.json`, `pc_baseline.json`, `hailo_int8_c512.json`, `site_sam
 - **Hardware and evaluation.** In Stage II the active detector, the hard-hat CLIP image encoder,
   Whisper and Qwen have run in one SayGuard process on one UGen300. Warehouse mode skips CLIP.
   The INT8 accuracy here is from the emulator. The LLM scores use Ollama's `qwen2.5:1.5b` on the PC
-  GPU or the Colab L4 for speech. Hailo's GenAI build uses different quantization. Device measurements stay private.
+  GPU or the Colab L4 for speech. Hailo's GenAI build uses different quantization. Device measurements: [JUDGES.md](../JUDGES.md#measured-on-the-ugen300).
 - **Test inputs.** Rule accuracy is measured on typed sentences and on synthetic speech, not on real
   officers' voices. The double-check's 94 hard-hat crops are
   labelled dataset crops standing in for the detector's real false flags. The report test uses 20
@@ -503,7 +503,7 @@ Source: `hailo_int8.json`, `pc_baseline.json`, `hailo_int8_c512.json`, `site_sam
 
 **Outside these Stage I results**
 
-- Stage II device throughput, latency and warehouse load stay on the test machine. The 12-camera
+- Stage II device throughput, latency and speech results are in [JUDGES.md](../JUDGES.md#measured-on-the-ugen300). The 12-camera
   layout describes coverage. Capacity depends on the host and streams. The load test did not measure power.
 - Speech-to-text accuracy on real officers' voices on a real site.
 - Open-vocabulary detection and the head-size distance estimate in hard-hat mode; how often face

@@ -12,6 +12,8 @@
 
 **[看 3 分鐘介紹影片](https://youtu.be/eridUM5wwdE)** · **[決賽簡報（PDF）](docs/slides/SayGuard_deck_zh-TW.pdf)**（[英文版](docs/slides/SayGuard_deck_en.pdf)）
 
+**[給評審：工程摘要](docs/JUDGES.zh-TW.md)**：用了哪些模型、哪些跑在 UGen300 上，以及晶片實測結果。
+
 ![SayGuard 儀表板：一台筆電同時看 16 支攝影機](docs/img/stage2_dashboard_zh.jpg)
 
 

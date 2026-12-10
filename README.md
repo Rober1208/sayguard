@@ -12,6 +12,8 @@ English | [繁體中文](README.zh-TW.md)
 
 **[Watch the 3-minute video](https://youtu.be/eridUM5wwdE)** · **[Final slides (PDF)](docs/slides/SayGuard_deck_en.pdf)** ([Chinese version](docs/slides/SayGuard_deck_zh-TW.pdf))
 
+**[For judges: engineering summary](docs/JUDGES.md)**: the models, what runs on the UGen300, and what we measured on the chip.
+
 ![SayGuard dashboard: one laptop watching 16 cameras](docs/img/stage2_dashboard_en.jpg)
 
 
