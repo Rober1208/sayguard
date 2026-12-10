@@ -137,8 +137,8 @@ config (`configs/demo_helmet.yaml` by default), speaks each `--speech` recording
 the frame rate per camera, alert and double-check latency, host CPU and how busy the detector keeps the chip to
 `@work/results/load_test`. The chip figure is an estimate made on the host: batches per second times the time of one
 batched call, which also counts the host's own work and the USB transfer, so it is an upper bound (HailoRT's monitor,
-`HAILO_MONITOR=1`, wrote nothing on Windows). Those are measurements on the chip, so they
-stay on the test machine and do not go into the repository. Change any config key with `--set`, for example
+`HAILO_MONITOR=1`, wrote nothing on Windows). Published runs are in
+[`docs/results/device/`](results/device/). Change any config key with `--set`, for example
 `--set verifier.probe=<file>`.
 
 ## Official resources

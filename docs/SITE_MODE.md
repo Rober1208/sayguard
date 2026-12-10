@@ -143,7 +143,7 @@ rules and dashboard, none of which needs another model.
   alert raised 2.93 on average.
 - **Device results.** The warehouse detector has run on a UGen300. The finals profile uses the
   544×960 HEF. The published 960×960 and 544×960 INT8 scores were measured in the emulator.
-  Device throughput and load stay on the test machine. [Hardware integration](HAILO_PORT.md)
+  Device measurements: [JUDGES.md](JUDGES.md#measured-on-the-ugen300). [Hardware integration](HAILO_PORT.md)
 
 To run the warehouse demo or reproduce these numbers, see [SETUP.md](SETUP.md). Warehouse
 scenes: NVIDIA PhysicalAI-SmartSpaces (CC BY 4.0).
